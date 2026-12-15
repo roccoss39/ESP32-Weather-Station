@@ -11,6 +11,7 @@
 #include "weather/weather_data.h"
 #include "weather/forecast_data.h"
 #include "managers/GithubUpdateManager.h" // <-- DODANE
+#include "managers/SystemManager.h"
 
 // Temporary debug for location/custom GPS rendering
 #ifndef DEBUG_LOCATION_UI
@@ -41,6 +42,7 @@ static int configNetworkScrollOffset = 0; // Do trybu konfiguracji
 extern bool isOfflineMode;
 extern void onWiFiConnectedTasks();
 extern void forceScreenRefresh(TFT_eSPI& tft);
+extern SystemManager sysManager;
 
 static void saveTouchCalibrationToNvs(const uint16_t calData[5]) {
   Preferences touchPrefs;
@@ -342,32 +344,33 @@ void wifiTouchUI_drawPasswordScreen(TFT_eSPI& tft) {
   wifiTouchUI_drawKeyboard(tft);
 }
 
+static void drawGearIcon(TFT_eSPI& tft, int cx, int cy, uint16_t fgColor, uint16_t bgColor) {
+  // 8 zębów wokół tarczy
+  const int dx[8] = { 0,  7, 10,  7,  0, -7, -10, -7 };
+  const int dy[8] = {-10, -7,  0,  7, 10,  7,   0, -7 };
+  for (int i = 0; i < 8; i++) {
+    tft.fillRect(cx + dx[i] - 1, cy + dy[i] - 1, 3, 3, fgColor);
+  }
+  // Korpus koła i otwór osi
+  tft.fillCircle(cx, cy, 8, fgColor);
+  tft.fillCircle(cx, cy, 3, bgColor);
+}
+
 void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
   tft.fillScreen(BLACK);
   tft.setTextColor(CYAN);
   tft.setTextSize(2);
-  tft.setCursor(10, 5);
-  tft.println("MENU"); // Zmiana z "TRYB KONFIGURACJI"
+  tft.setCursor(10, 8);
+  tft.println("MENU");
 
-  // 1. Przycisk Kalibracji
-  tft.fillRect(110, 4, 100, 30, DARK_GREEN);
-  tft.drawRect(110, 4, 100, 30, WHITE);
-  tft.setTextColor(WHITE);
-  tft.setTextSize(1);
-  tft.setTextDatum(MC_DATUM);
-  tft.drawString("KALIBRACJA", 110 + 100 / 2, 13);
-  tft.drawString("EKRANU", 110 + 100 / 2, 24);
-
-  // 2. Przycisk Aktualizacji (Zmieniono kolor na BLUE)
-  tft.fillRect(215, 4, 100, 30, BLUE);
-  tft.drawRect(215, 4, 100, 30, WHITE);
-  tft.setTextColor(WHITE);
-  tft.drawString("AKTUALIZUJ", 215 + 100 / 2, 13);
-  tft.drawString("SYSTEM", 215 + 100 / 2, 24);
+  // Przycisk z ikoną koła zębatego (prawy górny róg: x=274..314, y=3..33)
+  tft.fillRoundRect(274, 3, 40, 30, 4, DARKGRAY);
+  tft.drawRoundRect(274, 3, 40, 30, 4, WHITE);
+  drawGearIcon(tft, 294, 18, WHITE, DARKGRAY);
 
   tft.setTextDatum(TL_DATUM);
 
-  // Strzałki nawigacji
+  // Strzałki nawigacji WiFi
   if (networkCount > 5) {
     tft.fillRect(275, 50, 40, 35, DARKGRAY);
     tft.setTextColor(WHITE);
@@ -430,6 +433,357 @@ void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
   tft.drawString("WYJSCIE", 2 + 3 * (btnW + gap) + btnW / 2, btnY + btnH / 2);
 
   tft.setTextDatum(TL_DATUM);
+}
+
+// ===== Settings submenu (Gear icon) =====
+
+void wifiTouchUI_drawSettingsMenuScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 8);
+  tft.println("USTAWIENIA");
+
+  // Przycisk POWROT w prawym górnym rogu
+  tft.fillRect(230, 4, 82, 28, RED);
+  tft.drawRect(230, 4, 82, 28, WHITE);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setTextDatum(MC_DATUM);
+  tft.drawString("POWROT", 230 + 41, 4 + 14);
+
+  const int itemX = 12;
+  const int itemW = 296;
+  const int itemH = 42;
+  const int gap = 6;
+  int y = 42;
+
+  // 1. JASNOŚĆ EKRANU
+  tft.fillRect(itemX, y, itemW, itemH, DARK_BLUE);
+  tft.drawRect(itemX, y, itemW, itemH, CYAN);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("Jasnosc ekranu", itemX + 10, y + itemH / 2);
+
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextSize(1);
+  if (sysManager.isManualBrightnessEnabled()) {
+    int pct = map(sysManager.getManualBrightnessValue(), 15, 255, 5, 100);
+    tft.setTextColor(YELLOW);
+    tft.drawString(String(pct) + "%", itemX + itemW - 10, y + itemH / 2);
+  } else {
+    tft.setTextColor(GREEN);
+    tft.drawString("AUTO", itemX + itemW - 10, y + itemH / 2);
+  }
+  y += itemH + gap;
+
+  // 2. AKTYWNE EKRANY (przygotowane pod Krok 2)
+  tft.fillRect(itemX, y, itemW, itemH, DARKGRAY);
+  tft.drawRect(itemX, y, itemW, itemH, WHITE);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("Wybor ekranow", itemX + 10, y + itemH / 2);
+
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextSize(1);
+  tft.setTextColor(TFT_LIGHTGREY);
+  tft.drawString("Krok 2", itemX + itemW - 10, y + itemH / 2);
+  y += itemH + gap;
+
+  // 3. KALIBRACJA DOTYKU
+  tft.fillRect(itemX, y, itemW, itemH, DARK_GREEN);
+  tft.drawRect(itemX, y, itemW, itemH, WHITE);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("Kalibracja dotyku", itemX + 10, y + itemH / 2);
+  y += itemH + gap;
+
+  // 4. AKTUALIZACJA SYSTEMU (OTA)
+  tft.fillRect(itemX, y, itemW, itemH, BLUE);
+  tft.drawRect(itemX, y, itemW, itemH, WHITE);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("Aktualizuj system", itemX + 10, y + itemH / 2);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_handleSettingsMenuTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  // POWROT (prawy górny róg)
+  if (y >= 0 && y <= 36 && x >= 225 && x <= 318) {
+    currentState = STATE_CONFIG_MODE;
+    drawConfigModeScreen();
+    return;
+  }
+
+  if (x < 12 || x > 308) return;
+
+  // 1. Jasność ekranu (y: 42..84)
+  if (y >= 42 && y <= 84) {
+    tft.fillRect(12, 42, 296, 42, YELLOW);
+    delay(120);
+    enterBrightnessSettingsMode(tft);
+    return;
+  }
+
+  // 2. Wybór ekranów (y: 90..132) -> podepniemy w Kroku 2
+  if (y >= 90 && y <= 132) {
+    return;
+  }
+
+  // 3. Kalibracja dotyku (y: 138..180)
+  if (y >= 138 && y <= 180) {
+    tft.fillRect(12, 138, 296, 42, YELLOW);
+    delay(150);
+    runTouchCalibrationFromMenu(tft);
+    wifiTouchUI_drawSettingsMenuScreen(tft);
+    return;
+  }
+
+  // 4. Aktualizacja systemu OTA (y: 186..228)
+  if (y >= 186 && y <= 228) {
+    tft.fillRect(12, 186, 296, 42, YELLOW);
+    delay(150);
+
+    tft.fillScreen(BLACK);
+    tft.setTextColor(WHITE);
+    tft.setTextSize(2);
+    tft.setTextDatum(MC_DATUM);
+
+    if (isOfflineMode) {
+      tft.drawString("Wylacz tryb OFFLINE!", 160, 120);
+      delay(2500);
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+
+    tft.drawString("Laczenie z WiFi...", 160, 100);
+    tft.setTextSize(1);
+
+    Preferences p;
+    p.begin("wifi", true);
+    String savedSSID = p.getString("ssid", "");
+    String savedPass = p.getString("password", "");
+    p.end();
+
+    if (savedSSID.length() == 0) {
+      tft.drawString("Najpierw polacz sie", 160, 140);
+      tft.drawString("z domowa siecia!", 160, 160);
+      delay(2500);
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+
+    tft.drawString(savedSSID, 160, 130);
+    WiFi.begin(savedSSID.c_str(), savedPass.c_str());
+
+    int wait = 0;
+    while (WiFi.status() != WL_CONNECTED && wait < 30) {
+      delay(500);
+      yield();
+      wait++;
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+      GithubUpdateManager updateMgr;
+      updateMgr.checkForUpdate(true);
+    } else {
+      tft.fillScreen(BLACK);
+      tft.setTextColor(RED);
+      tft.setTextSize(2);
+      tft.drawString("Blad polaczenia", 160, 100);
+      tft.drawString("z WiFi!", 160, 140);
+      delay(2500);
+    }
+
+    WiFi.disconnect();
+    scanNetworks();
+    wifiTouchUI_drawSettingsMenuScreen(tft);
+    return;
+  }
+}
+
+// ===== Brightness settings screen =====
+
+static void drawBrightnessSliderOnly(TFT_eSPI& tft, bool manualEn, uint8_t val) {
+  const int barX = 20;
+  const int barY = 112;
+  const int barW = 280;
+  const int barH = 26;
+
+  tft.fillRect(10, 88, 300, 96, BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextSize(1);
+
+  if (!manualEn) {
+    tft.setTextColor(GRAY);
+    tft.setCursor(15, 94);
+    tft.print("Tryb automatyczny aktywny (dzien / wieczor / noc)");
+
+    tft.drawRect(barX, barY, barW, barH, DARKGRAY);
+    tft.fillRect(barX + 2, barY + 2, barW - 4, barH - 4, 0x18E3);
+
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(GRAY);
+    tft.drawString("Zaznacz checkbox powyzej, aby odblokowac suwak", 160, barY + barH / 2);
+    tft.setTextDatum(TL_DATUM);
+    return;
+  }
+
+  int pct = map(val, 15, 255, 5, 100);
+  tft.setTextColor(CYAN);
+  tft.setCursor(15, 92);
+  tft.printf("Moc podswietlenia: %d%%  (PWM: %u/255)", pct, val);
+
+  tft.drawRect(barX, barY, barW, barH, WHITE);
+  int fillW = map(val, 15, 255, 4, barW - 4);
+  fillW = constrain(fillW, 4, barW - 4);
+
+  tft.fillRect(barX + 2, barY + 2, fillW, barH - 4, YELLOW);
+  if (fillW < barW - 4) {
+    tft.fillRect(barX + 2 + fillW, barY + 2, (barW - 4) - fillW, barH - 4, DARKGRAY);
+  }
+
+  tft.fillRect(20, 148, 55, 30, DARKGRAY);
+  tft.drawRect(20, 148, 55, 30, WHITE);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("-", 47, 163);
+
+  tft.setTextSize(1);
+  tft.setTextColor(GRAY);
+  tft.drawString("Dotknij lub przesun po pasku", 160, 163);
+
+  tft.fillRect(245, 148, 55, 30, DARKGRAY);
+  tft.drawRect(245, 148, 55, 30, WHITE);
+  tft.setTextSize(2);
+  tft.setTextColor(WHITE);
+  tft.drawString("+", 272, 163);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_drawBrightnessScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 6);
+  tft.println("JASNOSC EKRANU");
+
+  bool manualEn = sysManager.isManualBrightnessEnabled();
+  uint8_t val = sysManager.getManualBrightnessValue();
+
+  // Checkbox (y: 38..78)
+  tft.drawRect(10, 38, 300, 40, manualEn ? GREEN : GRAY);
+  tft.fillRect(18, 46, 24, 24, manualEn ? GREEN : BLACK);
+  tft.drawRect(18, 46, 24, 24, WHITE);
+
+  if (manualEn) {
+    tft.setTextColor(BLACK);
+    tft.setTextSize(2);
+    tft.setCursor(24, 51);
+    tft.print("X");
+  }
+
+  tft.setTextColor(WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(52, 51);
+  tft.print("Stala jasnosc");
+
+  drawBrightnessSliderOnly(tft, manualEn, val);
+
+  // Dolne przyciski: ZAPISZ i POWROT (y: 192..232)
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(2);
+
+  tft.fillRect(10, 192, 140, 40, GREEN);
+  tft.drawRect(10, 192, 140, 40, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("ZAPISZ", 80, 212);
+
+  tft.fillRect(170, 192, 140, 40, RED);
+  tft.drawRect(170, 192, 140, 40, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("POWROT", 240, 212);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_handleBrightnessTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  bool manualEn = sysManager.isManualBrightnessEnabled();
+  uint8_t val = sysManager.getManualBrightnessValue();
+
+  // 1. Checkbox (y: 36..80)
+  if (y >= 36 && y <= 80 && x >= 10 && x <= 310) {
+    manualEn = !manualEn;
+    sysManager.setManualBrightnessPreview(manualEn, val);
+    wifiTouchUI_drawBrightnessScreen(tft);
+    return;
+  }
+
+  // 2. Suwak i przyciski "-" / "+" (aktywne po zaznaczeniu checkboxa)
+  if (manualEn) {
+    if (y >= 100 && y <= 144 && x >= 10 && x <= 310) {
+      int clampedX = constrain(x, 20, 300);
+      uint8_t newVal = (uint8_t)map(clampedX, 20, 300, 15, 255);
+      if (newVal != val) {
+        sysManager.setManualBrightnessPreview(true, newVal);
+        drawBrightnessSliderOnly(tft, true, newVal);
+      }
+      return;
+    }
+
+    if (y >= 148 && y <= 182 && x >= 15 && x <= 80) {
+      uint8_t newVal = (val > 27) ? (val - 12) : 15;
+      if (newVal != val) {
+        sysManager.setManualBrightnessPreview(true, newVal);
+        drawBrightnessSliderOnly(tft, true, newVal);
+      }
+      return;
+    }
+
+    if (y >= 148 && y <= 182 && x >= 240 && x <= 305) {
+      uint8_t newVal = (val < 243) ? (val + 12) : 255;
+      if (newVal != val) {
+        sysManager.setManualBrightnessPreview(true, newVal);
+        drawBrightnessSliderOnly(tft, true, newVal);
+      }
+      return;
+    }
+  }
+
+  // 3. ZAPISZ / POWROT (y: 192..232)
+  if (y >= 192 && y <= 235) {
+    if (x >= 10 && x <= 150) {
+      sysManager.saveBrightnessSettings(manualEn, val);
+      tft.fillRect(10, 192, 140, 40, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextSize(2);
+      tft.drawString("ZAPISANO", 80, 212);
+      tft.setTextDatum(TL_DATUM);
+      delay(250);
+
+      currentState = STATE_SETTINGS_MENU;
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+
+    if (x >= 170 && x <= 310) {
+      sysManager.loadBrightnessSettings();
+      sysManager.restoreCorrectBrightness();
+      currentState = STATE_SETTINGS_MENU;
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+  }
 }
 
 // ===== Location screen =====
@@ -1251,105 +1605,26 @@ void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft) {
     return;
   }
 
+  if (currentState == STATE_SETTINGS_MENU) {
+  wifiTouchUI_handleSettingsMenuTouch(x, y, tft);
+  return;
+  }
+
+  if (currentState == STATE_BRIGHTNESS_SETTINGS) {
+    wifiTouchUI_handleBrightnessTouch(x, y, tft);
+    return;
+  }
+
   if (currentState == STATE_CONFIG_MODE) {
 
-    // KLIKANIE W GÓRNY PASEK MENU (Y: 4 do 34)
-    if (y >= 4 && y <= 34) {
-      
-      // 1. Kalibracja
-      if (x >= 110 && x < 215) {
-        tft.fillRect(110, 4, 100, 30, YELLOW);
-        tft.setTextColor(BLACK);
-        tft.setTextDatum(MC_DATUM);
-        tft.drawString("START...", 110 + 100 / 2, 19);
-        tft.setTextDatum(TL_DATUM);
-        delay(250);
-
-        runTouchCalibrationFromMenu(tft);
-        drawConfigModeScreen();
-        return;
-      }
-
-      // 2. Aktualizacja OTA z GitHuba
-      if (x >= 215 && x <= 315) {
-        tft.fillRect(215, 4, 100, 30, YELLOW);
-        tft.setTextColor(BLACK);
-        tft.setTextDatum(MC_DATUM);
-        tft.drawString("START...", 215 + 100 / 2, 19);
-        tft.setTextDatum(TL_DATUM);
-        delay(250);
-
-        tft.fillScreen(BLACK);
-        tft.setTextColor(WHITE);
-        tft.setTextSize(2);
-        tft.setTextDatum(MC_DATUM);
-
-        if (isOfflineMode) {
-            tft.drawString("Wylacz tryb OFFLINE!", 160, 120);
-            delay(2500);
-            drawConfigModeScreen();
-            return;
-        }
-
-        tft.drawString("Laczenie z WiFi...", 160, 100);
-        tft.setTextSize(1);
-
-        Preferences p;
-        p.begin("wifi", true);
-        String savedSSID = p.getString("ssid", "");
-        String savedPass = p.getString("password", "");
-        p.end();
-
-        if (savedSSID.length() == 0) {
-            tft.drawString("Najpierw polacz sie", 160, 140);
-            tft.drawString("z domowa siecia!", 160, 160);
-            delay(2500);
-            drawConfigModeScreen();
-            return;
-        }
-
-        tft.drawString(savedSSID, 160, 130);
-        WiFi.begin(savedSSID.c_str(), savedPass.c_str());
-
-        int wait = 0;
-        while (WiFi.status() != WL_CONNECTED && wait < 30) {
-            delay(500);
-            yield();
-            wait++;
-        }
-
-        if (WiFi.status() == WL_CONNECTED) {
-            GithubUpdateManager updateMgr;
-            updateMgr.checkForUpdate(true); // Argument "true" włącza graficzny interfejs aktualizacji!
-        } else {
-            tft.fillScreen(BLACK);
-            tft.setTextColor(RED);
-            tft.setTextSize(2);
-            tft.drawString("Blad polaczenia", 160, 100);
-            tft.drawString("z WiFi!", 160, 140);
-            delay(2500);
-        }
-
-        // Powrót do menu skanowania po odrzuceniu lub zakończeniu
-        WiFi.disconnect();
-        scanNetworks();
-        drawConfigModeScreen();
-        return;
-      }
-    }
-
-    if (x >= 220 && x <= 315 && y >= 4 && y <= 34) {
-      tft.fillRect(220, 4, 95, 30, YELLOW);
-      tft.setTextColor(BLACK);
-      tft.setTextDatum(MC_DATUM);
-      tft.drawString("START...", 220 + 95 / 2, 19);
-      tft.setTextDatum(TL_DATUM);
-      delay(250);
-
-      runTouchCalibrationFromMenu(tft);
-      drawConfigModeScreen();
-      return;
-    }
+    // KLIKNIĘCIE W IKONĘ KOŁA ZĘBATEGO (prawy górny róg)
+if (y >= 0 && y <= 38 && x >= 268 && x <= 318) {
+  tft.fillRoundRect(274, 3, 40, 30, 4, YELLOW);
+  drawGearIcon(tft, 294, 18, BLACK, YELLOW);
+  delay(120);
+  enterSettingsMenuMode(tft);
+  return;
+}
 
     // STRZAŁKI W TRYBIE KONFIGURACJI
     if (x >= 270 && x <= 320) {

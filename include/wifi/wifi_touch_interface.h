@@ -18,7 +18,9 @@ enum WiFiState {
   STATE_FAILED = 4,
   STATE_CONFIG_MODE = 5,
   STATE_SELECT_LOCATION = 6,
-  STATE_ENTER_COORDINATES = 7
+  STATE_ENTER_COORDINATES = 7,
+  STATE_SETTINGS_MENU = 8,
+  STATE_BRIGHTNESS_SETTINGS = 9
 };
 
 // --- KOLORY ---
@@ -82,5 +84,8 @@ void handleWiFiLoss();
 void handleBackgroundReconnect();
 void handleLongPress(TFT_eSPI& tft);
 void handleConfigModeTimeout();
+
+void enterSettingsMenuMode(TFT_eSPI& tft);
+void enterBrightnessSettingsMode(TFT_eSPI& tft);
 
 #endif

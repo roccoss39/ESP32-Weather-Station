@@ -228,7 +228,9 @@ bool isWiFiConfigActive() {
           currentState == STATE_SCAN_NETWORKS ||
           currentState == STATE_ENTER_PASSWORD ||
           currentState == STATE_SELECT_LOCATION ||
-          currentState == STATE_ENTER_COORDINATES);
+          currentState == STATE_ENTER_COORDINATES ||
+          currentState == STATE_SETTINGS_MENU ||
+          currentState == STATE_BRIGHTNESS_SETTINGS);
 }
 
 void exitWiFiConfigMode() {
@@ -755,4 +757,16 @@ void enterCoordinatesMode(TFT_eSPI& tft) {
   coordinatesCursorPos = 0;
   
   drawCoordinatesScreen(tft);
+}
+
+void enterSettingsMenuMode(TFT_eSPI& tft) {
+  Serial.println("Entering SETTINGS SUBMENU MODE");
+  currentState = STATE_SETTINGS_MENU;
+  wifiTouchUI_drawSettingsMenuScreen(tft);
+}
+
+void enterBrightnessSettingsMode(TFT_eSPI& tft) {
+  Serial.println("Entering BRIGHTNESS SETTINGS MODE");
+  currentState = STATE_BRIGHTNESS_SETTINGS;
+  wifiTouchUI_drawBrightnessScreen(tft);
 }

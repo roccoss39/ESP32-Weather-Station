@@ -1,0 +1,4685 @@
+=== DRZEWO PROJEKTU ===
+include/config/debug_config.h
+include/config/display_config.h
+include/config/hardware_config.h
+include/config/location_config.h
+include/config/secrets.example.h
+include/config/secrets.h
+include/config/timing_config.h
+include/display/current_weather_display.h
+include/display/display_pressure.h
+include/display/display_utils.h
+include/display/forecast_display.h
+include/display/github_image.h
+include/display/screen_manager.h
+include/display/sensors_display.h
+include/display/time_display.h
+include/display/weather_icons.h
+include/display/weekly_forecast_display.h
+include/managers/GithubUpdateManager.h
+include/managers/MotionSensorManager.h
+include/managers/ScreenManager.h
+include/managers/SystemManager.h
+include/managers/TimeDisplayCache.h
+include/managers/WeatherCache.h
+include/sensors/dht22_sensor.h
+include/sensors/motion_sensor.h
+include/sensors/sht31_sensor.h
+include/weather/forecast_api.h
+include/weather/forecast_data.h
+include/weather/open_meteo_api.h
+include/weather/weather_api.h
+include/weather/weather_data.h
+include/wifi/offline_mode_pref.h
+include/wifi/wifi_touch_interface.h
+include/wifi/wifi_touch_interface_internal.h
+include/wifi/wifi_touch_interface_ui.h
+src/config/location_config.cpp
+src/display/current_weather_display.cpp
+src/display/display_utils.cpp
+src/display/forecast_display.cpp
+src/display/github_image.cpp
+src/display/photo_display/esp32_nasa_ultimate.h
+src/display/photo_display/README.md
+src/display/photo_display/test_nasa_images.py
+src/display/photo_display/test_nasa_images.sh
+src/display/photo_display/TEST_README.md
+src/display/pressure_display.cpp
+src/display/screen_manager.cpp
+src/display/sensors_display.cpp
+src/display/time_display.cpp
+src/display/weather_icons.cpp
+src/display/weekly_forecast_display.cpp
+src/main.cpp
+src/managers/SystemManager.cpp
+src/sensors/dht22_sensor.cpp
+src/sensors/motion_sensor.cpp
+src/sensors/sht31_sensor.cpp
+src/weather/forecast_api.cpp
+src/weather/open_meteo_api.cpp
+src/weather/weather_api.cpp
+src/wifi/offline_mode_pref.cpp
+src/wifi/wifi_touch_interface_logic.cpp
+src/wifi/wifi_touch_interface_ui.cpp
+
+
+==================== FILE: include/config/debug_config.h ====================
+#ifndef DEBUG_CONFIG_H
+#define DEBUG_CONFIG_H
+
+// --- WEATHER API DEBUG ---
+#define DEBUG_WEATHER_API        // Pokazuje pełny JSON z API pogodowego
+
+// --- MOTION SENSOR DEBUG ---
+// #define DEBUG_MOTION_SENSOR      // Szczegółowy log PIR events
+
+// --- DISPLAY DEBUG ---
+// #define DEBUG_DISPLAY            // Log operacji rysowania
+
+// --- MEMORY DEBUG ---
+// #define DEBUG_MEMORY             // Monitoring zużycia RAM
+
+// --- NETWORK DEBUG ---
+// #define DEBUG_NETWORK            // WiFi connection details
+
+// --- TIMING DEBUG ---
+// #define DEBUG_TIMING             // Performance measurements
+
+#endif
+
+==================== FILE: include/config/display_config.h ====================
+#ifndef DISPLAY_CONFIG_H
+#define DISPLAY_CONFIG_H
+
+#include <TFT_eSPI.h>
+
+// Helper function to fix -0.0 temperature display
+inline String formatTemperature(float temp, int decimals = 1) {
+  // Fix floating point -0.0 issue
+  if (temp > -0.05 && temp < 0.05) {
+    temp = 0.0; // Force exactly 0.0 for values close to zero
+  }
+  return String(temp, decimals);
+}
+
+// --- KOLORY ---
+#define COLOR_BACKGROUND    TFT_BLACK
+#define COLOR_TEMPERATURE   TFT_ORANGE
+#define COLOR_TEMPERATURE_COLD TFT_BLUE   // Niebieski dla temp < 0°C
+#define COLOR_DESCRIPTION   TFT_CYAN
+#define COLOR_DESCRIPTION_STORM TFT_MAROON // Ciemny czerwony dla burzy
+#define COLOR_DESCRIPTION_SUNNY TFT_YELLOW // Żółty dla słońca
+#define COLOR_DESCRIPTION_FOG   TFT_WHITE  // Biały dla mgły
+#define COLOR_HUMIDITY      TFT_WHITE
+#define COLOR_TIME          TFT_YELLOW
+#define COLOR_DATE          TFT_WHITE
+#define COLOR_DAY           TFT_LIGHTGREY
+#define COLOR_WIFI_OK       TFT_GREEN
+#define COLOR_WIFI_ERROR    TFT_RED
+
+// --- KOLORY WIATRU (według prędkości km/h) ---
+#define COLOR_WIND_CALM     TFT_WHITE      // 0-15 km/h - normalny
+#define COLOR_WIND_MODERATE TFT_YELLOW     // 15-20 km/h - umiarkowany
+#define COLOR_WIND_STRONG   TFT_RED        // 20-25 km/h - silny
+#define COLOR_WIND_EXTREME  TFT_MAROON     // 25+ km/h - bardzo silny
+
+// --- KOLORY CIŚNIENIA (według hPa) ---
+#define COLOR_PRESSURE_LOW    TFT_ORANGE   // <1000 hPa - niskie (deszcz)
+#define COLOR_PRESSURE_NORMAL TFT_WHITE    // 1000-1020 hPa - normalne
+#define COLOR_PRESSURE_HIGH   TFT_MAGENTA  // >1020 hPa - wysokie (pogodnie)
+
+// --- KOLORY WILGOTNOŚCI (według %) ---
+#define COLOR_HUMIDITY_DRY     TFT_MAROON  // <30% - za sucho (ciemny czerwony)
+#define COLOR_HUMIDITY_COMFORT TFT_WHITE   // 30-70% - komfort  
+#define COLOR_HUMIDITY_HUMID   TFT_PURPLE  // 70-85% - podwyższona (unikalny fioletowy)
+#define COLOR_HUMIDITY_WET     TFT_BROWN   // >85% - bardzo wilgotno (brązowy - pleśń)
+
+// --- POZYCJE I ROZMIARY ---
+#define WEATHER_AREA_X      5
+#define WEATHER_AREA_Y      1
+#define WEATHER_AREA_WIDTH  310
+#define WEATHER_AREA_HEIGHT 140
+
+#define TIME_AREA_X         5
+#define TIME_AREA_Y         190
+#define TIME_AREA_OFFSET_Y  25
+#define TIME_AREA_WIDTH     310
+#define TIME_AREA_HEIGHT    85
+
+#define ICON_SIZE           50
+#define ICON_X_OFFSET       5
+#define ICON_Y_OFFSET       0
+
+#define TEMP_X_OFFSET       60 
+#define TEMP_Y_OFFSET       40
+
+#define DESC_X_OFFSET       5    
+#define DESC_Y_OFFSET       55
+
+#define HUMIDITY_X_OFFSET   5    
+#define HUMIDITY_Y_OFFSET   85
+
+#define WIND_X_OFFSET       5    
+#define WIND_Y_OFFSET       115
+
+#define PRESSURE_X_OFFSET   5    
+#define PRESSURE_Y_OFFSET   145
+
+// --- WEATHER CARD TEMPERATURE OFFSET (screen_manager.cpp - lewa karta) ---
+#define WEATHER_CARD_TEMP_Y_OFFSET  20  // Główny offset Y - przesuwa temp, °C, opis i "odczuwalna" razem
+
+// --- POZYCJE SEKCJI AKTUALIZACJI (SENSORS SCREEN) ---
+#define UPDATES_SECTION_Y   140   // Punkt odniesienia dla sekcji aktualizacji 
+#define UPDATES_CLEAR_Y     145   // Y pozycja czyszczenia obszaru
+#define UPDATES_TITLE_Y     (UPDATES_SECTION_Y + 0)    // Etykieta "AKTUALIZACJE:"
+#define UPDATES_DHT22_Y     (UPDATES_SECTION_Y + 15)   // "DHT22: Gotowy"  
+#define UPDATES_SENSOR_Y    (UPDATES_SECTION_Y + 30)   // "Czujnik dht: co 2s"
+#define UPDATES_WEATHER_Y   (UPDATES_SECTION_Y + 45)   // "Pogoda: ..."
+#define UPDATES_WEEKLY_Y    (UPDATES_SECTION_Y + 60)   // "Pogoda tyg.: ..."
+#define UPDATES_WIFI_Y      (UPDATES_SECTION_Y + 75)   // "WiFi: ..."
+#define UPDATES_BATTERY_Y   (UPDATES_SECTION_Y + 90)   // "Bateria: ...V"
+
+// --- ROZMIARY CZCIONEK ---
+#define FONT_SIZE_LARGE     3
+#define FONT_SIZE_MEDIUM    2
+#define FONT_SIZE_SMALL     1
+
+// --- TYPY EKRANÓW ---
+// ScreenType enum przeniesiony do ScreenManager.h
+// enum ScreenType {
+//   SCREEN_CURRENT_WEATHER = 0,
+//   SCREEN_FORECAST = 1,
+//   SCREEN_IMAGE = 2
+// };
+
+#endif
+
+
+==================== FILE: include/config/hardware_config.h ====================
+#ifndef HARDWARE_CONFIG_H
+#define HARDWARE_CONFIG_H
+
+#include <secrets.h>
+/**
+ * 🔌 CENTRALNA KONFIGURACJA SPRZĘTOWA
+ * * Tutaj definiujemy fizyczne podłączenia (PINY), ustawienia PWM
+ * oraz tryby pracy sprzętu.
+ * * UWAGA: Wszystkie czasy (timeouty, delaye) znajdują się w timing_config.h
+ */
+
+ // UPDATE:
+#define FIRMWARE_VERSION  1.48 // Zmien takze plik version.txt na te sama wersje
+#define GITHUB_FIRMWARE_URL "https://raw.githubusercontent.com/roccoss39/ESP32-Weather-Station/main/firmware.bin"
+
+// === SCHEDULED UPDATES (GODZINY AKTUALIZACJI) ===
+#define FIRMWARE_UPDATE_HOUR    03  // Godzina (Format 0-23)
+#define FIRMWARE_UPDATE_MINUTE  15 // Minuta (Format 0-59)
+#define FIRMWARE_UPDATE_JITTER  300 
+
+// SET IN SECRETS.H
+enum EspModel {
+    DAWID_ESP_CUSTOM,
+    LOLIN32v1_0_0
+};
+
+enum TftModel {
+    DAWID_TFT_ILI9341_RED_2_8_v_1_2,
+    DZIADEK_TFT_ILI9341_RED_2_8_v_1_2,
+    GRAY_1_TFT_ILI9341_RED_2_8_v_1_2,
+    GRAY_2_TFT_ILI9341_RED_2_8_v_1_2
+};
+
+// === 1. PINY EKRANU (TFT ILI9341) ===
+// Definicje zgodne z biblioteką TFT_eSPI
+#ifndef TFT_MISO
+#define TFT_MISO    19
+#endif
+#ifndef TFT_MOSI
+#define TFT_MOSI    23 //WSPÓLNY (z T_DIN).
+#endif
+#ifndef TFT_SCLK
+#define TFT_SCLK    18 //WSPÓLNY (z T_CLK).
+#endif
+#ifndef TFT_CS      
+#define TFT_CS      5
+#endif
+#ifndef TFT_DC
+#define TFT_DC      15
+#endif
+#ifndef TFT_RST
+#define TFT_RST     -1  // Reset podłączony do RST ESP32 lub -1
+#endif
+#ifndef TOUCH_CS
+#define TOUCH_CS    22
+#endif
+
+// Pin podświetlenia (sterowany przez PWM w SystemManager)
+#define TFT_BL      25      
+
+// === 2. PINY SENSORÓW I URZĄDZEŃ ===
+// Odkomentuj linię poniżej, aby używać SHT31. 
+// Zakomentuj ją, aby wrócić do DHT22.
+#define USE_SHT31  
+
+#define PIN_I2C_SDA 32
+#define PIN_I2C_SCL 33  
+
+// PINY INNE (Nieużywane przy aktywnym USE_SHT31)
+#define DHT_PIN 14     
+#define DHT_TYPE DHT22
+
+#define PIR_PIN         27      // Czujnik ruchu (HC-SR501 / MOD-01655)
+//#define LED_STATUS_PIN  2       // Wbudowana niebieska dioda ESP32
+
+// Wymiary ekranu
+#ifndef TFT_WIDTH
+#define TFT_WIDTH   320
+#endif
+#ifndef TFT_HEIGHT
+#define TFT_HEIGHT  240
+#endif
+
+// === 3. KONFIGURACJA PWM (JASNOŚĆ EKRANU) ===
+#define BACKLIGHT_PWM_FREQ      5000    // 5 kHz
+#define BACKLIGHT_PWM_CHANNEL   0       // Kanał 0
+#define BACKLIGHT_PWM_RES       8       // 8-bit rozdzielczość (0-255)
+
+// Poziomy jasności dla SystemManagera
+#define BRIGHTNESS_DAY          255     // 100% mocy
+#define BRIGHTNESS_EVENING      120     // ~50% mocy
+#define BRIGHTNESS_NIGHT        10      // Minimalne podświetlenie (gdy nie śpi)
+
+// === 4. LOGIKA OSZCZĘDZANIA ENERGII ===
+// Ustaw 1: TRYB HYBRYDOWY (Dzień: Ekran OFF + CPU ON, Noc: Deep Sleep)
+// Ustaw 0: PEŁNE UŚPIENIE (Zawsze Deep Sleep po wygaszeniu - resetuje stację)
+#define USE_HYBRID_SLEEP        0  
+
+// Godziny dla trybu hybrydowego (działają tylko gdy USE_HYBRID_SLEEP == 1)
+#define HYBRID_SLEEP_START_HOUR 0   // Od 00:00 (Północ) -> Deep Sleep
+#define HYBRID_SLEEP_END_HOUR   5   // Do 05:00 -> Deep Sleep
+
+// === 5. KONFIGURACJA SPI ===
+#ifndef SPI_FREQUENCY
+    #define SPI_FREQUENCY   40000000    // 40 MHz
+#endif
+#ifndef SPI_READ_FREQUENCY
+    #define SPI_READ_FREQUENCY 20000000 // 20 MHz
+#endif
+#ifndef SPI_TOUCH_FREQUENCY
+    #define SPI_TOUCH_FREQUENCY 2500000 // 2.5 MHz
+#endif
+
+extern uint16_t activeTouchCalibration[5];
+
+inline uint16_t* getTouchCalibration()
+{
+    return activeTouchCalibration;
+}
+
+// 2. A to jest funkcja pomocnicza, która wyciąga dane z secrets.h TYLKO RAZ (przy produkcji)
+// Używamy jej tylko w setupie, gdy pamięć jest pusta.
+inline const uint16_t* getFactoryCalibrationFromSecrets()
+{
+    // Tutaj zostaje Twój stary switch, ale używamy go tylko do "pierwszego wgrania"
+    #ifdef SECRETS_H // Zabezpieczenie, żeby kod działał też bez secrets
+        switch (ACTIVE_TFT_MODEL)
+        {
+            case DAWID_TFT_ILI9341_RED_2_8_v_1_2:
+                return TOUCH_CAL_DAWID;
+    
+            case DZIADEK_TFT_ILI9341_RED_2_8_v_1_2:
+                return TOUCH_CAL_DZIADEK;
+    
+            case GRAY_1_TFT_ILI9341_RED_2_8_v_1_2:
+                return TOUCH_CAL_GRAY_1;
+    
+            case GRAY_2_TFT_ILI9341_RED_2_8_v_1_2:
+                return TOUCH_CAL_GRAY_2;    
+                
+            default:
+                return nullptr;
+        }
+    #else
+        return nullptr;
+    #endif
+}
+
+inline uint8_t getStatusLedPin()
+{
+    switch (ACTIVE_ESP_MODEL)
+    {
+        case DAWID_ESP_CUSTOM:
+            return 2;
+
+        case LOLIN32v1_0_0:
+            return 255; // GPIO5 koliduje z TFT_CS
+
+        default:
+            return 255;
+    }
+}
+
+inline uint8_t getBatteryAdcPin()
+{
+    switch (ACTIVE_ESP_MODEL)
+    {
+        case LOLIN32v1_0_0:
+            // Wemos/LOLIN32 ma dzielnik napięcia baterii podpięty do ADC
+            // (VBAT -> GPIO35 przez dzielnik 1:1).
+            return 35;
+
+        default:
+            return 255; // Brak obsługi baterii dla innych modeli
+    }
+}
+
+inline float getBatteryDividerRatio()
+{
+    switch (ACTIVE_ESP_MODEL)
+    {
+        case LOLIN32v1_0_0:
+            return 2.0f; // Dzielnik 1:1 => napięcie baterii = ADC * 2
+
+        default:
+            return 1.0f;
+    }
+}
+
+#endif // HARDWARE_CONFIG_H
+
+
+==================== FILE: include/config/location_config.h ====================
+#ifndef LOCATION_CONFIG_H
+#define LOCATION_CONFIG_H
+
+#include <Arduino.h>
+
+// Struktura dla predefiniowanych lokalizacji
+struct WeatherLocation {
+    String cityName;
+    String countryCode;
+    String displayName;
+    float latitude;
+    float longitude;
+    String timezone;
+};
+
+// Dzielnice i obszary Szczecina (4 miejsca po przecinku)
+const WeatherLocation SZCZECIN_DISTRICTS[] = {
+    {"Szczecin", "PL", "Centrum", 53.4289, 14.5530, "CET-1CEST,M3.5.0/2,M10.5.0/3"},         // Centrum miasta (Plac Grunwaldzki)
+    {"Szczecin", "PL", "Zawadzkiego", 53.4590, 14.5430, "CET-1CEST,M3.5.0/2,M10.5.0/3"},    // Os. Zawadzkiego
+    {"Szczecin", "PL", "Pogodno", 53.4000, 14.6100, "CET-1CEST,M3.5.0/2,M10.5.0/3"},          // Pogodno
+    {"Mierzyn", "PL", "Mierzyn", 53.4920, 14.6130, "CET-1CEST,M3.5.0/2,M10.5.0/3"},          // Mierzyn (gmina)
+    {"Plonia", "PL", "Plonia", 53.5060, 14.5890, "CET-1CEST,M3.5.0/2,M10.5.0/3"},            // Plonia (gmina)
+    {"Szczecin", "PL", "Gumience", 53.4700, 14.6000, "CET-1CEST,M3.5.0/2,M10.5.0/3"},         // Gumience
+    {"Szczecin", "PL", "Dabie", 53.3800, 14.6900, "CET-1CEST,M3.5.0/2,M10.5.0/3"},            // Dabie
+    {"Szczecin", "PL", "Niebuszewo", 53.4800, 14.5200, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Niebuszewo
+    {"Szczecin", "PL", "Prawobreze", 53.4600, 14.6400, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Prawobrzeże
+    {"Szczecin", "PL", "Zelechowa", 53.3600, 14.6000, "CET-1CEST,M3.5.0/2,M10.5.0/3"},        // Żelechowa
+    {"Szczecin", "PL", "Turzyn", 53.4150, 14.5150, "CET-1CEST,M3.5.0/2,M10.5.0/3"},          // Turzyn
+    {"Szczecin", "PL", "Klonowica", 53.3700, 14.6200, "CET-1CEST,M3.5.0/2,M10.5.0/3"},        // Klonowica
+    {"Szczecin", "PL", "Slowianin", 53.4550, 14.5950, "CET-1CEST,M3.5.0/2,M10.5.0/3"},      // Słowianin
+    {"Szczecin", "PL", "Warszewo", 53.4750, 14.5350, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Warszewo
+    {"Szczecin", "PL", "Arkonia", 53.4250, 14.6250, "CET-1CEST,M3.5.0/2,M10.5.0/3"}         // Arkonia
+};
+
+// Dzielnice i obszary Poznania (4 miejsca po przecinku)
+const WeatherLocation POZNAN_DISTRICTS[] = {
+    {"Poznan", "PL", "Centrum", 52.4064, 16.9252, "CET-1CEST,M3.5.0/2,M10.5.0/3"},        // Centrum miasta
+    {"Poznan", "PL", "Stare Miasto", 52.4081, 16.9335, "CET-1CEST,M3.5.0/2,M10.5.0/3"},   // Stare Miasto
+    {"Poznan", "PL", "Wilda", 52.3951, 16.9252, "CET-1CEST,M3.5.0/2,M10.5.0/3"},          // Wilda
+    {"Poznan", "PL", "Jezyc", 52.4181, 16.9052, "CET-1CEST,M3.5.0/2,M10.5.0/3"},          // Jeżyce
+    {"Poznan", "PL", "Grunwald", 52.3764, 16.9252, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Grunwald
+    {"Poznan", "PL", "Nowe Miasto", 52.4264, 16.9452, "CET-1CEST,M3.5.0/2,M10.5.0/3"},    // Nowe Miasto
+    {"Poznan", "PL", "Rataje", 52.4064, 17.0052, "CET-1CEST,M3.5.0/2,M10.5.0/3"},         // Rataje
+    {"Poznan", "PL", "Piatkowo", 52.4464, 16.8852, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Piątkowo
+    {"Poznan", "PL", "Winogrady", 52.4364, 16.8652, "CET-1CEST,M3.5.0/2,M10.5.0/3"},      // Winogrady
+    {"Poznan", "PL", "Naramowice", 52.4564, 16.8952, "CET-1CEST,M3.5.0/2,M10.5.0/3"}      // Naramowice
+};
+
+const int POZNAN_DISTRICTS_COUNT = sizeof(POZNAN_DISTRICTS) / sizeof(POZNAN_DISTRICTS[0]);
+
+// Obszary Złocieńca i okolic (4 miejsca po przecinku)
+const WeatherLocation ZLOCIENIEC_AREAS[] = {
+    {"Zlocieniec", "PL", "Centrum", 53.5231, 16.0364, "CET-1CEST,M3.5.0/2,M10.5.0/3"},    // Centrum miasta
+    {"Zlocieniec", "PL", "Dworcowa", 53.5241, 16.0334, "CET-1CEST,M3.5.0/2,M10.5.0/3"},   // Okolice dworca
+    {"Zlocieniec", "PL", "Koszalinska", 53.5201, 16.0394, "CET-1CEST,M3.5.0/2,M10.5.0/3"}, // Ul. Koszalińska
+    {"Zlocieniec", "PL", "Lesna", 53.5281, 16.0424, "CET-1CEST,M3.5.0/2,M10.5.0/3"},      // Dzielnica Leśna
+    {"Zlocieniec", "PL", "Polnocna", 53.5311, 16.0344, "CET-1CEST,M3.5.0/2,M10.5.0/3"}    // Północna część
+};
+
+const int ZLOCIENIEC_AREAS_COUNT = sizeof(ZLOCIENIEC_AREAS) / sizeof(ZLOCIENIEC_AREAS[0]);
+
+// ========================================================
+// Dzielnice Katowic
+// ========================================================
+const WeatherLocation KATOWICE_DISTRICTS[] = {
+    {"Katowice", "PL", "Centrum", 50.2567, 19.0238, "CET-1CEST,M3.5.0/2,M10.5.0/3"},      // Centrum (GPS ze zdjęcia)
+    {"Katowice", "PL", "Bogucice", 50.2640, 19.0380, "CET-1CEST,M3.5.0/2,M10.5.0/3"},     // Bogucice
+    {"Katowice", "PL", "Zaleze", 50.2650, 18.9950, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Załęże
+    {"Katowice", "PL", "Ligota", 50.2250, 18.9750, "CET-1CEST,M3.5.0/2,M10.5.0/3"},       // Ligota
+    {"Katowice", "PL", "Koszutka", 50.2680, 19.0200, "CET-1CEST,M3.5.0/2,M10.5.0/3"}      // Koszutka
+};
+
+const int KATOWICE_DISTRICTS_COUNT = sizeof(KATOWICE_DISTRICTS) / sizeof(KATOWICE_DISTRICTS[0]);
+
+// ========================================================
+// POPRAWKA: CZYSTA DEKLARACJA EXTERN (BEZ ZNAKU RÓWNOŚCI I BEZ ZAWARTOŚCI)
+// ========================================================
+extern const char* mainMenuOptions[5];
+
+// Placeholder dla zachowania kompatybilności
+const WeatherLocation EUROPE_CITIES[] = {};
+const WeatherLocation USA_CITIES[] = {};
+
+#define SZCZECIN_DISTRICTS_COUNT (sizeof(SZCZECIN_DISTRICTS) / sizeof(SZCZECIN_DISTRICTS[0]))
+#define EUROPE_CITIES_COUNT 0
+#define USA_CITIES_COUNT 0
+
+// Current location management
+class LocationManager {
+private:
+    WeatherLocation currentLocation;
+    bool locationSet = false;
+
+public:
+    void setLocation(const WeatherLocation& location);
+    WeatherLocation getCurrentLocation() const;
+    bool isLocationSet() const { return locationSet; }
+    
+    // Load/save from Preferences
+    void loadLocationFromPreferences();
+    void saveLocationToPreferences();
+    
+    // Default location
+    void setDefaultLocation() {
+        setLocation(SZCZECIN_DISTRICTS[0]); // Default: Szczecin Centrum
+    }
+    
+    // Find location from secrets.h
+    bool findLocationFromSecrets();
+    
+    // Build weather API URL
+    String buildWeatherURL(const char* apiKey) const;
+    String buildForecastURL(const char* apiKey) const;
+};
+
+// Global instance
+extern LocationManager locationManager;
+
+#endif
+
+==================== FILE: include/config/secrets.example.h ====================
+#ifndef SECRETS_H
+#define SECRETS_H
+
+// 📋 TEMPLATE: Skopiuj ten plik jako secrets.h i uzupełnij prawdziwe dane
+
+// --- KONFIGURACJA WIFI ---
+const char* eWIFI_SSID = "your_network_name";           // Nazwa Twojej sieci WiFi
+const char* WIFI_PASSWORD = "your_wifi_password";      // Hasło do WiFi
+
+// --- KLUCZ API OPENWEATHERMAP ---
+// Zarejestruj się na: https://openweathermap.org/api
+const char* WEATHER_API_KEY = "your_openweathermap_api_key";
+
+// --- LOKALIZACJA ---
+const char* WEATHER_CITY = "Szczecin";       // Twoje miasto
+const char* WEATHER_COUNTRY = "PL";        // Kod kraju (PL, US, DE, etc.)
+const char* WEATHER_LANGUAGE = "en";       // Język (en, pl, de, etc.)
+
+// --- NTP SERWER ---
+const char* NTP_SERVER = "pool.ntp.org";
+const char* TIMEZONE_INFO = "CET-1CEST,M3.5.0/2,M10.5.0/3";  // Europa/Warsaw
+
+// --- KALIBRACJA TOUCH SCREEN ---
+// ⚠️ WAŻNE: Każda płytka ma inne wartości!
+// Format: { x_min, x_max, y_min, y_max, rotation }
+// Uruchom kalibrację i zapisz swoje wartości tutaj.
+const uint16_t TOUCH_CALIBRATION[5] = { 350, 3267, 523, 3020, 1 };
+
+#endif
+
+==================== FILE: include/config/secrets.h ====================
+#ifndef SECRETS_H
+#define SECRETS_H
+
+#define ACTIVE_ESP_MODEL  LOLIN32v1_0_0  
+#define ACTIVE_TFT_MODEL  GRAY_2_TFT_ILI9341_RED_2_8_v_1_2
+
+// ================================
+// KALIBRACJE TOUCH (PER TFT)
+// ================================
+
+constexpr uint16_t TOUCH_CAL_DAWID[5] = {
+    350, 3267, 523, 3020, 1
+};
+
+constexpr uint16_t TOUCH_CAL_DZIADEK[5] = {
+    505, 3267, 422, 3241, 7
+};
+
+constexpr uint16_t TOUCH_CAL_GRAY_1[5] = {
+    449, 3415, 308, 3379, 7
+};
+
+constexpr uint16_t TOUCH_CAL_GRAY_2[5] = {
+    388, 3497, 296, 3448, 7
+};
+
+
+// --- KONFIGURACJA WIFI ---
+static const char* WIFI_SSID = "zero";
+static const char* WIFI_PASSWORD = "Qweqweqwe1";
+
+// --- KLUCZ API OPENWEATHERMAP ---
+static const char* WEATHER_API_KEY = "ac44d6e8539af12c769627cbdfbbbe56";
+
+// --- LOKALIZACJA ---
+static const char* WEATHER_CITY = "Szczecin";
+static const char* WEATHER_COUNTRY = "PL";
+static const char* WEATHER_LANGUAGE = "en";
+
+// --- NTP SERWER ---
+static const char* NTP_SERVER = "pool.ntp.org";
+static const char* TIMEZONE_INFO = "CET-1CEST,M3.5.0/2,M10.5.0/3";
+
+#endif
+
+==================== FILE: include/config/timing_config.h ====================
+#ifndef TIMING_CONFIG_H
+#define TIMING_CONFIG_H
+
+// === MOTION & POWER TIMEOUTS ===
+#define SCREEN_AUTO_OFF_MS      65000  // Wygaszanie ekranu + sleep jesli hybrid mode = 0 
+#define PIR_DEBOUNCE_TIME       500     // 500ms - stabilizacja PIR
+#define LED_FLASH_DURATION      200     // 200ms - mrugnięcie diodą
+#define MOTION_CONFIG_TIMEOUT   600000  // 10 min - timeout w menu config
+#define WDT_TIMEOUT_SECONDS     35     // 35s - Watchdog
+#define OFFLINE_MODE_TIMEOUT    30000
+#define SCREEN_SWITCH_INTERVAL_ 10200 
+
+// === WIFI TOUCH INTERFACE ===
+#define WIFI_LOSS_TIMEOUT           60000   
+#define WIFI_CONFIG_MODE_TIMEOUT    180000  
+#define WIFI_LONG_PRESS_TIME        3000    
+#define WIFI_RECONNECT_INTERVAL     9000   
+#define WIFI_CONNECTION_TIMEOUT     10000   
+#define WIFI_STATUS_CHECK_INTERVAL  2000    
+#define WIFI_FINAL_WAIT_TIME        3000    
+#define WIFI_UI_UPDATE_INTERVAL     5000    
+#define WIFI_PROGRESS_START_TIME    1000    
+#define CONFIG_MODE_TIMEOUT_MS 18000
+
+// === DELAY TIMES ===
+#define DELAY_STABILIZATION         1500    
+#define DELAY_CONNECTION_STEP       500      
+#define DELAY_ERROR_DISPLAY         2000    
+#define DELAY_SUCCESS_DISPLAY       3000    
+#define DELAY_VISUAL_FEEDBACK       500     
+#define DELAY_WAKE_UP_MESSAGE       2000    
+#define DELAY_SLEEP_MESSAGE         3000    
+
+// === WEATHER API INTERVALS ===
+#define WEATHER_UPDATE_NORMAL       600000  
+#define WEATHER_UPDATE_ERROR        10000   
+#define WEATHER_FORCE_REFRESH       10000   
+#define WEEKLY_UPDATE_INTERVAL     14400000  
+#define WEEKLY_UPDATE_ERROR         5000    
+
+// === DISPLAY REFRESH ===
+#define DISPLAY_UPDATE_INTERVAL     1000    
+#define COUNTDOWN_UPDATE_INTERVAL   1000    
+
+// === SENSORY ===
+#define DHT22_READ_INTERVAL         10000   // 10s - odczyt DHT22 (min. interwał dla sensora)
+
+#endif
+
+==================== FILE: include/managers/MotionSensorManager.h ====================
+#ifndef MOTION_SENSOR_MANAGER_H
+#define MOTION_SENSOR_MANAGER_H
+
+#include <Arduino.h>
+#include <TFT_eSPI.h>
+#include <WiFi.h>
+#include <time.h>
+#include "config/timing_config.h"
+#include "config/hardware_config.h" 
+#include "managers/SystemManager.h" 
+
+// Import zewnętrznych funkcji i flag
+extern SystemManager sysManager;
+extern void checkAndShowGreeting(TFT_eSPI& tft);
+extern bool isWiFiConfigActive();
+extern bool isImageDownloadInProgress; // Flaga chroniąca przed zakłóceniami podczas pobierania NASA
+
+enum DisplayState {
+  DISPLAY_SLEEPING = 0,
+  DISPLAY_ACTIVE = 1,
+  DISPLAY_TIMEOUT = 2
+};
+
+class MotionSensorManager {
+
+private:
+    volatile bool motionDetected = false;
+    DisplayState currentDisplayState = DISPLAY_SLEEPING;
+    unsigned long lastMotionTime = 0;
+    unsigned long lastDebounce = 0;
+    unsigned long ledFlashStartTime = 0;
+    bool ledFlashActive = false;
+    unsigned long lastSleepTime = 0; 
+    uint8_t statusLedPin = 255;  
+    unsigned long hardwareInitTime = 0; // Czas inicjalizacji sprzętu
+
+    void enterDeepSleep() {
+        if (isWiFiConfigActive()) {
+            Serial.println("⛔ [MotionManager] Zablokowano wejście w Deep Sleep, bo użytkownik jest w menu konfiguracyjnym!");
+            return;
+        }
+
+        Serial.println("💤 DEEP SLEEP START...");
+        Serial.flush();
+        
+        // Łagodne odcięcie WiFi
+        if (WiFi.status() == WL_CONNECTED || WiFi.getMode() != WIFI_OFF) {
+            WiFi.disconnect(true);
+            WiFi.mode(WIFI_OFF);
+            delay(500); 
+        }
+
+        // Oczekiwanie na opadnięcie pinu PIR
+        pinMode(PIR_PIN, INPUT);
+        int patience = 0;
+        while(digitalRead(PIR_PIN) == HIGH && patience < 100) { 
+            delay(100);
+            yield();
+            patience++;
+        }
+        
+        if (patience > 0) {
+            Serial.printf("🛡️ PIR ustabilizowany po %d ms. Gotowy do snu.\n", patience * 100);
+        }
+
+        esp_sleep_enable_ext0_wakeup((gpio_num_t)PIR_PIN, 1);
+
+        struct tm timeinfo;
+        if (getLocalTime(&timeinfo)) {
+            int targetMinutes = (FIRMWARE_UPDATE_HOUR * 60) + FIRMWARE_UPDATE_MINUTE; 
+            int currentMinutes = timeinfo.tm_hour * 60 + timeinfo.tm_min;
+            long secondsToSleep = 0;
+            
+            if (currentMinutes < targetMinutes) {
+                secondsToSleep = (targetMinutes - currentMinutes) * 60;
+            } else {
+                secondsToSleep = ((24 * 60) - currentMinutes + targetMinutes) * 60;
+            }
+            
+            secondsToSleep -= timeinfo.tm_sec;
+
+            if (secondsToSleep > 0) {
+                Serial.printf("⏰ Timer ustawiony na %d:00 (za %ld s)\n", FIRMWARE_UPDATE_HOUR, secondsToSleep);
+                esp_sleep_enable_timer_wakeup(secondsToSleep * 1000000ULL);
+            }
+        }
+        esp_deep_sleep_start();
+    }
+
+public:
+    MotionSensorManager() {
+        currentDisplayState = DISPLAY_ACTIVE;
+        lastMotionTime = millis();
+        
+        statusLedPin = getStatusLedPin();
+        if (statusLedPin != 255) {
+            pinMode(statusLedPin, OUTPUT);
+            digitalWrite(statusLedPin, LOW);
+        }
+    }
+
+    void clearMotionFlag() {
+        motionDetected = false;
+        Serial.println("🧹 DEBUG: Flaga PIR wyczyszczona programowo.");
+    }
+
+    bool isMotionActive() const { return (millis() - lastMotionTime) <= SCREEN_AUTO_OFF_MS; }
+    DisplayState getDisplayState() const { return currentDisplayState; }
+    
+    bool isGhostTouchProtectionActive() const {
+        if (currentDisplayState == DISPLAY_SLEEPING) {
+            if (millis() - lastSleepTime < 1500) return true;
+        }
+        return false;
+    }
+
+    void initPIRHardware() {
+        pinMode(PIR_PIN, INPUT);
+        if (statusLedPin != 255) {
+            pinMode(statusLedPin, OUTPUT);
+        }
+        hardwareInitTime = millis();
+        motionDetected = false; // Czyszczenie śmieci ze startu
+    }
+    
+    void handleMotionInterrupt() {
+        unsigned long currentTime = millis();
+        
+        // --- POZIOM 0: BLOKADA "OGONA" PO WYBUDZENIU ---
+        if (currentTime - hardwareInitTime < 8000) return;
+
+        // --- POZIOM 1: BLOKADA PODCZAS TRANSFERU ---
+        if (isImageDownloadInProgress) {
+            return; // Gdy trwa pobieranie obrazka, absolutnie ignorujemy wszystko!
+        }
+
+        // Debounce sprzętowy
+        if (currentTime - lastDebounce < 2000) return; 
+        lastDebounce = currentTime;
+
+        motionDetected = true;
+    }
+
+    void updateDisplayPowerState(TFT_eSPI& tft, bool isConfigModeActiveFlag = false) {
+        
+        if (ledFlashActive && (millis() - ledFlashStartTime) > 200) {
+            if (statusLedPin != 255) {
+                digitalWrite(statusLedPin, LOW);
+            }
+            ledFlashActive = false;
+        }
+
+        if (motionDetected) {
+            motionDetected = false; 
+            
+            // --- POZIOM 2: WERYFIKACJA PRAWDZIWOŚCI RUCHU W TRAKCIE PRACY ---
+            bool isRealMotion = true;
+            
+            for(int i = 0; i < 50; i++) {
+                if (digitalRead(PIR_PIN) == LOW) {
+                    isRealMotion = false; 
+                    break;
+                }
+                delay(10);
+            }
+
+            if (!isRealMotion) {
+                Serial.println("👻 [PIR] Zignorowano szpilke napiecia w locie (TFT/WiFi spike)");
+            } 
+            else if (isImageDownloadInProgress) {
+                Serial.println("📡 [PIR] Zignorowano ruch (Trwa wciaz transfer WiFi)");
+            }
+            else {
+                Serial.println("🚨 DEBUG: Czujnik PIR wykryl PRAWDZIWY ruch!");
+                
+                if (statusLedPin != 255) {
+                    digitalWrite(statusLedPin, HIGH);
+                }
+                ledFlashActive = true;
+                ledFlashStartTime = millis();
+
+                if (currentDisplayState == DISPLAY_SLEEPING) {
+                    wakeUpDisplay(tft);
+                }
+                lastMotionTime = millis();
+            }
+        }
+
+        unsigned long timeout;
+        if (isConfigModeActiveFlag || isWiFiConfigActive()) {
+            timeout = 180000; 
+        } else {
+            timeout = SCREEN_AUTO_OFF_MS; 
+        }
+
+        #if USE_HYBRID_SLEEP == 1
+            if (currentDisplayState == DISPLAY_SLEEPING) {
+                if (sysManager.isNightDeepSleepTime() && !isWiFiConfigActive()) {
+                    sleepDisplay(tft); 
+                }
+                return;
+            }
+        #endif
+
+        if (currentDisplayState == DISPLAY_ACTIVE && (millis() - lastMotionTime > timeout)) {
+            sleepDisplay(tft);
+        }
+    }
+
+    void wakeUpDisplay(TFT_eSPI& tft) {
+        if (currentDisplayState == DISPLAY_ACTIVE) return;
+        
+        currentDisplayState = DISPLAY_ACTIVE;
+        lastMotionTime = millis();
+
+        tft.writecommand(TFT_DISPON);
+        sysManager.restoreCorrectBrightness();
+        
+        Serial.println("🔆 WAKE UP");
+        
+        checkAndShowGreeting(tft);
+    }
+
+    void sleepDisplay(TFT_eSPI& tft) {
+        if (isWiFiConfigActive()) {
+            extern void exitWiFiConfigMode();
+            exitWiFiConfigMode(); 
+        }
+
+        currentDisplayState = DISPLAY_SLEEPING;
+        lastSleepTime = millis(); 
+
+        sysManager.fadeBacklight(sysManager.getCurrentBrightness(), 0);
+        tft.writecommand(TFT_DISPOFF);
+        Serial.println("🌑 Ekran wygaszony.");
+
+        #if USE_HYBRID_SLEEP == 1
+            if (sysManager.isNightDeepSleepTime() && !isWiFiConfigActive()) {
+                enterDeepSleep();
+            } 
+        #else
+            if (!isWiFiConfigActive()) {
+                enterDeepSleep();
+            } 
+        #endif
+    }
+};
+
+void clearPirFlagGlobal();
+
+#endif
+
+==================== FILE: include/managers/SystemManager.h ====================
+#ifndef SYSTEM_MANAGER_H
+#define SYSTEM_MANAGER_H
+
+#include <Arduino.h>
+#include <esp_task_wdt.h>
+#include <time.h>
+#include "config/hardware_config.h"
+
+class SystemManager {
+private:
+    unsigned long lastCheckTime = 0;
+    uint8_t currentBrightness = 255;
+
+public:
+    SystemManager();
+    
+    void init();
+    void loop();
+    
+    // Sterowanie jasnością
+    void setBrightness(uint8_t value);
+    uint8_t getCurrentBrightness() const { return currentBrightness; } 
+    void restoreCorrectBrightness(); 
+    void fadeBacklight(uint8_t from, uint8_t to);
+    
+    // Sprawdza czy jest czas na Deep Sleep
+    bool isNightDeepSleepTime(); 
+};
+
+#endif
+
+==================== FILE: include/wifi/offline_mode_pref.h ====================
+#pragma once
+
+#include <Arduino.h>
+
+// Zachowuje tryb offline po resetach/deep sleep.
+// Przechowywane w NVS (Preferences).
+
+bool loadOfflineModePref();
+void saveOfflineModePref(bool offline);
+
+
+==================== FILE: include/wifi/wifi_touch_interface.h ====================
+#ifndef WIFI_TOUCH_INTERFACE_H
+#define WIFI_TOUCH_INTERFACE_H
+
+// Limity czasu WiFi są teraz w timing_config.h
+
+#include <Arduino.h>
+#include <TFT_eSPI.h>
+#include <WiFi.h>
+#include <Preferences.h>
+#include "config/timing_config.h"
+
+// --- STANY WiFi ---
+enum WiFiState {
+  STATE_SCAN_NETWORKS = 0,
+  STATE_ENTER_PASSWORD = 1,
+  STATE_CONNECTING = 2,
+  STATE_CONNECTED = 3,
+  STATE_FAILED = 4,
+  STATE_CONFIG_MODE = 5,
+  STATE_SELECT_LOCATION = 6,
+  STATE_ENTER_COORDINATES = 7
+};
+
+// --- KOLORY ---
+#define BLACK   0x0000
+#define WHITE   0xFFFF
+#define RED     0xF800
+#define GREEN   0x07E0
+#define BLUE    0x001F
+#define YELLOW  0xFFE0
+#define PURPLE  0xF81F
+#define CYAN    0x07FF
+
+// --- PINY KALIBRACJI DOTYKU ---
+// TOUCH_CS zdefiniowany w platformio.ini jako flaga kompilacji
+#define T_IRQ  -1  // Nieużywane
+
+// --- GŁÓWNE FUNKCJE ---
+void initWiFiTouchInterface();
+void handleWiFiTouchLoop(TFT_eSPI& tft);
+bool checkWiFiLongPress(TFT_eSPI& tft);
+void enterWiFiConfigMode(TFT_eSPI& tft);
+bool isWiFiConfigActive();
+void exitWiFiConfigMode();
+
+// --- FUNKCJE WIFI ---
+void scanNetworks();
+void connectToWiFi();
+void saveCredentials(String ssid, String password);
+bool loadCredentials(String& ssid, String& password);
+
+// --- FUNKCJE WYŚWIETLACZA ---
+void drawNetworkList(TFT_eSPI& tft);
+void drawPasswordScreen();
+void drawConnectedScreen(TFT_eSPI& tft);
+void drawConfigModeScreen();
+void drawConnectingScreen();
+void drawFailedScreen();
+void drawStatusMessage(TFT_eSPI& tft, String message);
+void drawKeyboard();
+void enterConfigMode();
+
+// --- FUNKCJE WYBORU LOKALIZACJI ---
+void drawLocationScreen(TFT_eSPI& tft);
+void handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+void enterLocationSelectionMode(TFT_eSPI& tft);
+
+// --- FUNKCJE WŁASNYCH WSPÓŁRZĘDNYCH ---
+void drawCoordinatesScreen(TFT_eSPI& tft);
+void handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+void enterCoordinatesMode(TFT_eSPI& tft);
+
+// --- FUNKCJE DOTYKU ---
+void handleTouchInput(int16_t x, int16_t y);
+void handleKeyboardTouch(int16_t x, int16_t y);
+bool getTouchPoint(int16_t &x, int16_t &y);
+uint16_t readTouch(uint8_t command);
+
+// --- FUNKCJE TŁA ---
+void checkWiFiConnection();
+void handleWiFiLoss();
+void handleBackgroundReconnect();
+void handleLongPress(TFT_eSPI& tft);
+void handleConfigModeTimeout();
+
+#endif
+
+==================== FILE: include/wifi/wifi_touch_interface_internal.h ====================
+#pragma once
+
+// Wewnętrzny nagłówek współdzielony między wifi_touch_interface.cpp (logika) i wifi_touch_interface_ui.cpp (UI).
+// Nie jest częścią publicznego API.
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <TFT_eSPI.h>
+#include "wifi/wifi_touch_interface.h" // Enum WiFiState + typy publicznego API
+
+// Globalna instancja wyświetlacza (zdefiniowana gdzie indziej, używana przez wrappery UI)
+extern TFT_eSPI tft;
+
+// Deklaracje extern współdzielonego stanu (zdefiniowanego w wifi_touch_interface.cpp)
+extern Preferences preferences;
+extern WiFiState currentState;
+extern int selectedNetworkIndex;
+extern String enteredPassword;
+extern bool capsLock;
+extern bool specialMode;
+extern bool showPassword;
+
+extern String defaultSSID;
+extern String defaultPassword;
+extern String currentSSID;
+extern String currentPassword;
+
+extern unsigned long touchStartTime;
+extern bool touchActive;
+extern bool longPressDetected;
+extern unsigned long configModeStartTime;
+
+extern unsigned long lastWiFiCheck;
+extern unsigned long wifiLostTime;
+extern bool wifiWasConnected;
+extern bool wifiLostDetected;
+
+// Flagi między modułami (zdefiniowane w main.cpp)
+extern bool isLocationSavePending;
+extern unsigned long lastReconnectAttempt;
+extern bool backgroundReconnectActive;
+
+extern bool reconnectAttemptInProgress;
+extern unsigned long reconnectStartTime;
+
+extern int networkCount;
+extern String networkNames[20];
+extern int networkRSSI[20];
+extern bool networkSecure[20];
+
+// Stan wyboru lokalizacji
+// Wewnętrzny enum skopiowany z oryginalnego wifi_touch_interface.cpp
+enum LocationMenuState {
+  MENU_MAIN,
+  MENU_DISTRICTS
+};
+
+extern LocationMenuState currentMenuState;
+extern int currentLocationIndex;
+extern int selectedCityIndex;
+
+extern const char* mainMenuOptions[];
+
+extern String customLatitude;
+extern String customLongitude;
+extern bool editingLatitude;
+extern int coordinatesCursorPos;
+
+// Pomocnicze akcesory
+bool wifiTouch_isConnected();
+
+
+==================== FILE: include/wifi/wifi_touch_interface_ui.h ====================
+#pragma once
+
+#include <Arduino.h>
+#include <TFT_eSPI.h>
+
+// Warstwa UI interfejsu dotykowego WiFi: rysowanie + obsługa interakcji dotykowych.
+// Logika/stany są zarządzane przez wifi_touch_interface.cpp.
+
+void wifiTouchUI_drawStatusMessage(TFT_eSPI& tft, const String& message);
+void wifiTouchUI_drawConnectedScreen(TFT_eSPI& tft);
+void wifiTouchUI_drawNetworkList(TFT_eSPI& tft);
+void wifiTouchUI_drawPasswordScreen(TFT_eSPI& tft);
+void wifiTouchUI_drawKeyboard(TFT_eSPI& tft);
+void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft);
+
+void wifiTouchUI_drawLocationScreen(TFT_eSPI& tft);
+void wifiTouchUI_drawCoordinatesScreen(TFT_eSPI& tft);
+
+void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft);
+void wifiTouchUI_handleKeyboardTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+void wifiTouchUI_handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+void wifiTouchUI_handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+
+// Wizualne funkcje pomocnicze wywoływane z pętli logiki
+void wifiTouchUI_updateConfigModeCountdown(TFT_eSPI& tft, int remainingSeconds);
+void wifiTouchUI_drawLongPressProgress(TFT_eSPI& tft, int progressPercent);
+
+
+==================== FILE: src/config/location_config.cpp ====================
+#include "config/location_config.h"
+#include "config/secrets.h"
+#include <Preferences.h>
+
+LocationManager locationManager;
+
+const char* mainMenuOptions[5] = {"Szczecin", "Poznan", "Zlocieniec", "Katowice", "Wlasny GPS"};
+
+void LocationManager::setLocation(const WeatherLocation& location) {
+    Serial.println("🔄 LocationManager::setLocation() called");
+    Serial.printf("📍 OLD Location: %s (%.6f, %.6f)\n", 
+                  locationSet ? currentLocation.displayName.c_str() : "NONE", 
+                  locationSet ? currentLocation.latitude : 0.0, 
+                  locationSet ? currentLocation.longitude : 0.0);
+    
+    currentLocation = location;
+    locationSet = true;
+    
+    Serial.printf("📍 NEW Location: %s (%.6f, %.6f)\n", 
+                  location.displayName.c_str(), location.latitude, location.longitude);
+    
+    // Weekly forecast aktualizuje się automatycznie przez error mode system
+    
+    Serial.println("✅ Location successfully changed!");
+}
+
+WeatherLocation LocationManager::getCurrentLocation() const {
+    if (!locationSet) {
+        return SZCZECIN_DISTRICTS[0]; // Default: Szczecin Centrum
+    }
+    return currentLocation;
+}
+
+void LocationManager::loadLocationFromPreferences() {
+    Preferences prefs;
+    prefs.begin("weather", false);
+    
+    if (prefs.isKey("city")) {
+        String savedCity = prefs.getString("city", "Warsaw");
+        String savedCountry = prefs.getString("country", "PL");
+        
+        // LOAD CUSTOM COORDINATES if available
+        if (prefs.isKey("latitude") && prefs.isKey("longitude")) {
+            Serial.println("📍 Loading saved CUSTOM coordinates...");
+            
+            WeatherLocation customSaved;
+
+            customSaved.cityName = savedCity; 
+            customSaved.countryCode = savedCountry; 
+            
+            customSaved.latitude = prefs.getFloat("latitude", 53.44);
+            customSaved.longitude = prefs.getFloat("longitude", 14.56);
+            
+        
+            customSaved.displayName = prefs.getString("displayName", "Wlasny GPS");
+            customSaved.timezone = "UTC0";
+            
+            setLocation(customSaved);
+            Serial.printf("✅ Custom coordinates loaded: %s (%.6f, %.6f)\n",
+                          customSaved.displayName.c_str(), customSaved.latitude, customSaved.longitude);
+            prefs.end();
+            return;
+        }
+        
+        Serial.println("Loading saved location: " + savedCity + ", " + savedCountry);
+        
+        // Find matching location in predefined cities
+        bool found = false;
+        
+        // 1. Check Szczecin districts
+        for (int i = 0; i < SZCZECIN_DISTRICTS_COUNT; i++) {
+            if (savedCity.equals(SZCZECIN_DISTRICTS[i].cityName) && 
+                savedCountry.equals(SZCZECIN_DISTRICTS[i].countryCode)) {
+                setLocation(SZCZECIN_DISTRICTS[i]);
+                found = true;
+                break;
+            }
+        }
+        
+        // 2. Check Poznan districts
+        if (!found) {
+            for (int i = 0; i < POZNAN_DISTRICTS_COUNT; i++) {
+                if (savedCity.equals(POZNAN_DISTRICTS[i].cityName) && 
+                    savedCountry.equals(POZNAN_DISTRICTS[i].countryCode)) {
+                    setLocation(POZNAN_DISTRICTS[i]);
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        // 3. Check Zlocieniec areas
+        if (!found) {
+            for (int i = 0; i < ZLOCIENIEC_AREAS_COUNT; i++) {
+                if (savedCity.equals(ZLOCIENIEC_AREAS[i].cityName) && 
+                    savedCountry.equals(ZLOCIENIEC_AREAS[i].countryCode)) {
+                    setLocation(ZLOCIENIEC_AREAS[i]);
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        // 4. Check Katowice districts
+        if (!found) {
+            for (int i = 0; i < KATOWICE_DISTRICTS_COUNT; i++) {
+                if (savedCity.equals(KATOWICE_DISTRICTS[i].cityName) && 
+                    savedCountry.equals(KATOWICE_DISTRICTS[i].countryCode)) {
+                    setLocation(KATOWICE_DISTRICTS[i]);
+                    found = true;
+                    break;
+                }
+            }
+        }
+        
+        if (!found) {
+            Serial.println("Saved location not found in predefined cities, checking secrets.h");
+            
+            if (findLocationFromSecrets()) {
+                Serial.println("Using location from secrets.h: " + String(WEATHER_CITY));
+            } else {
+                Serial.println("Location from secrets.h not found, using default");
+                setDefaultLocation();
+            }
+        }
+    } else {
+        Serial.println("No saved location, checking secrets.h");
+        
+        // Pierwszeństwo: sprawdź secrets.h
+        if (findLocationFromSecrets()) {
+            Serial.println("Using location from secrets.h: " + String(WEATHER_CITY));
+        } else {
+            Serial.println("Location from secrets.h not found, using default");
+            setDefaultLocation();
+        }
+    }
+    
+    prefs.end();
+}
+
+bool LocationManager::findLocationFromSecrets() {
+    String secretsCity = String(WEATHER_CITY);
+    String secretsCountry = String(WEATHER_COUNTRY);
+    
+    // Check Szczecin
+    for (int i = 0; i < SZCZECIN_DISTRICTS_COUNT; i++) {
+        if (secretsCity.equals(SZCZECIN_DISTRICTS[i].cityName) && 
+            secretsCountry.equals(SZCZECIN_DISTRICTS[i].countryCode)) {
+            setLocation(SZCZECIN_DISTRICTS[i]);
+            return true;
+        }
+    }
+
+    // Check Poznan
+    for (int i = 0; i < POZNAN_DISTRICTS_COUNT; i++) {
+        if (secretsCity.equals(POZNAN_DISTRICTS[i].cityName) && 
+            secretsCountry.equals(POZNAN_DISTRICTS[i].countryCode)) {
+            setLocation(POZNAN_DISTRICTS[i]);
+            return true;
+        }
+    }
+
+    // Check Zlocieniec
+    for (int i = 0; i < ZLOCIENIEC_AREAS_COUNT; i++) {
+        if (secretsCity.equals(ZLOCIENIEC_AREAS[i].cityName) && 
+            secretsCountry.equals(ZLOCIENIEC_AREAS[i].countryCode)) {
+            setLocation(ZLOCIENIEC_AREAS[i]);
+            return true;
+        }
+    }
+
+    // Check Katowice
+    for (int i = 0; i < KATOWICE_DISTRICTS_COUNT; i++) {
+        if (secretsCity.equals(KATOWICE_DISTRICTS[i].cityName) && 
+            secretsCountry.equals(KATOWICE_DISTRICTS[i].countryCode)) {
+            setLocation(KATOWICE_DISTRICTS[i]);
+            return true;
+        }
+    }
+    
+    return false; // Nie znaleziono w zdefiniowanych listach
+}
+
+void LocationManager::saveLocationToPreferences() {
+    if (!locationSet) return;
+    
+    Preferences prefs;
+    prefs.begin("weather", false);
+    
+    prefs.putString("city", currentLocation.cityName);
+    prefs.putString("country", currentLocation.countryCode);
+    
+    // SAVE COORDINATES for custom locations
+    prefs.putFloat("latitude", currentLocation.latitude);
+    prefs.putFloat("longitude", currentLocation.longitude);
+    prefs.putString("displayName", currentLocation.displayName);
+    
+    prefs.end();
+    Serial.printf("💾 Location saved: %s (%.6f, %.6f)\n", 
+                  currentLocation.displayName.c_str(), currentLocation.latitude, currentLocation.longitude);
+}
+
+String LocationManager::buildWeatherURL(const char* apiKey) const {
+    WeatherLocation loc = getCurrentLocation();
+    
+    char url[256];
+    // Używaj COORDINATES zamiast city name dla większej precyzji  
+    snprintf(url, sizeof(url), 
+        "https://api.openweathermap.org/data/2.5/weather?lat=%.4f&lon=%.4f&appid=%s&units=metric&lang=en",
+        loc.latitude, loc.longitude, apiKey);
+    
+    return String(url);
+}
+
+String LocationManager::buildForecastURL(const char* apiKey) const {
+    WeatherLocation loc = getCurrentLocation();
+    
+    char url[256];
+    // Używaj COORDINATES zamiast city name dla większej precyzji
+    snprintf(url, sizeof(url), 
+        "https://api.openweathermap.org/data/2.5/forecast?lat=%.4f&lon=%.4f&appid=%s&units=metric&lang=en",
+        loc.latitude, loc.longitude, apiKey);
+    
+    return String(url);
+}
+
+==================== FILE: src/managers/SystemManager.cpp ====================
+#include "managers/SystemManager.h"
+#include "timing_config.h"
+#include "weather/weather_data.h"
+
+extern bool isImageDownloadInProgress; 
+extern bool isWiFiConfigActive(); 
+
+SystemManager::SystemManager() {
+    lastCheckTime = 0;
+    currentBrightness = 255; 
+}
+
+void SystemManager::init() {
+    // 1. Konfiguracja PWM dla ekranu
+    ledcSetup(BACKLIGHT_PWM_CHANNEL, BACKLIGHT_PWM_FREQ, BACKLIGHT_PWM_RES);
+    ledcAttachPin(TFT_BL, BACKLIGHT_PWM_CHANNEL);
+    
+    restoreCorrectBrightness(); // Ustaw jasność startową
+    Serial.println("💡 System Manager: PWM & Watchdog OK");
+
+    // 2. Konfiguracja Watchdog Timer (WDT)
+    esp_task_wdt_init(WDT_TIMEOUT_SECONDS, true);
+    esp_task_wdt_add(NULL);
+}
+
+void SystemManager::loop() {
+    // 1. Nakarm psa (Watchdog)
+    esp_task_wdt_reset();
+
+    // 2. Zadania okresowe 
+    if (millis() - lastCheckTime > 1000) {
+        lastCheckTime = millis();
+        
+    }
+}
+
+// Sprawdza czy jest czas na Deep Sleep (00:00 - 05:00)
+bool SystemManager::isNightDeepSleepTime() {
+    struct tm timeinfo;
+    
+    // Pobierz czas (0ms czekania, bo sprawdzamy tylko stan pamięci)
+    if (getLocalTime(&timeinfo, 0)) {
+        
+        // === ZABEZPIECZENIE 1970 ===
+        // Jeśli rok jest mniejszy niż 2023 (czyli 123 lata od 1900),
+        // to znaczy, że NTP jeszcze nie zadziałało po resecie.
+        // Wtedy NIE WOLNO usypiać, bo wpadniemy w pętlę restartów.
+        if (timeinfo.tm_year < (2023 - 1900)) {
+            Serial.println("⚠️ Czas niezsynchronizowany (Rok < 2023). Blokuję Deep Sleep.");
+            return false; 
+        }
+
+        int hour = timeinfo.tm_hour;
+        if (hour >= HYBRID_SLEEP_START_HOUR && hour < HYBRID_SLEEP_END_HOUR) {
+            return true;
+        }
+    }
+    // Jeśli w ogóle nie ma czasu, też nie ryzykuj usypiania
+    return false;
+}
+
+void SystemManager::setBrightness(uint8_t value) {
+    currentBrightness = value;
+    
+    if (value == 0) {
+        // Twarde wyłączenie - odłącz PWM i ustaw stan niski
+        ledcDetachPin(TFT_BL);
+        pinMode(TFT_BL, OUTPUT);
+        digitalWrite(TFT_BL, LOW); // Całkowite odcięcie prądu
+    } else {
+        // Jeśli wcześniej było 0, musimy ponownie podłączyć PWM
+        if (ledcRead(BACKLIGHT_PWM_CHANNEL) == 0 && value > 0) {
+             ledcAttachPin(TFT_BL, BACKLIGHT_PWM_CHANNEL);
+        }
+        // Upewnij się, że PWM jest podpięty (dla bezpieczeństwa przy każdym wywołaniu > 0)
+        ledcAttachPin(TFT_BL, BACKLIGHT_PWM_CHANNEL);
+        ledcWrite(BACKLIGHT_PWM_CHANNEL, value);
+    }
+}
+
+void SystemManager::restoreCorrectBrightness() {
+    uint8_t targetBrightness = BRIGHTNESS_DAY; // Domyślnie dzień
+    unsigned long currentUnixTime = time(nullptr); // Pobierz aktualny czas w formacie UNIX
+
+    // 1. GŁÓWNA LOGIKA: Oparta na Słońcu (jeśli mamy dane z internetu)
+    if (weather.isValid && weather.sunrise > 0 && weather.sunset > 0) {
+        
+        if (currentUnixTime >= weather.sunrise && currentUnixTime < weather.sunset) {
+            // Słońce na niebie -> Pełna jasność
+            targetBrightness = BRIGHTNESS_DAY;
+        } 
+        else if (currentUnixTime >= weather.sunset && currentUnixTime < (weather.sunset + 5400)) {
+            // Od zachodu słońca przez kolejne 1.5 godziny (5400 sekund) -> Wieczór
+            targetBrightness = BRIGHTNESS_EVENING;
+        } 
+        else {
+            // Przed wschodem lub długo po zachodzie -> Noc
+            targetBrightness = BRIGHTNESS_NIGHT;
+        }
+        
+    } 
+    // 2. AWARYJNA LOGIKA (FALLBACK): Jeśli tryb Offline lub API pogody nie odpowiedziało
+    else {
+        struct tm timeinfo;
+        if (getLocalTime(&timeinfo, 0)) {
+            int hour = timeinfo.tm_hour;
+            
+            if (hour >= 6 && hour < 20) {
+                targetBrightness = BRIGHTNESS_DAY;
+            } else if (hour >= 20 && hour < 23) {
+                targetBrightness = BRIGHTNESS_EVENING;
+            } else {
+                targetBrightness = BRIGHTNESS_NIGHT;
+            }
+        }
+    }
+    
+    // Ustawiamy jasność (bez fade, bo to przywracanie stanu)
+    setBrightness(targetBrightness);
+}
+
+void SystemManager::fadeBacklight(uint8_t from, uint8_t to) {
+    if (from == to) return;
+
+    int step = (from < to) ? 1 : -1; // Czy idziemy w górę czy w dół?
+    int current = from;
+    
+    // Pętla zmiany jasności
+    while (current != to) {
+        current += step;
+        ledcWrite(BACKLIGHT_PWM_CHANNEL, current);
+        delay(2); // Szybkość efektu (2ms * 255 kroków = ~0.5 sekundy)
+    }
+    
+    // Na koniec upewnienie się, że wartość jest idealnie równa 'to' i zaktualizowanie zmiennej
+    setBrightness(to);
+}
+
+==================== FILE: src/wifi/offline_mode_pref.cpp ====================
+#include "wifi/offline_mode_pref.h"
+
+#include <Preferences.h>
+
+static const char* OFFLINE_PREF_NS = "settings";
+static const char* OFFLINE_PREF_KEY = "offline";
+
+bool loadOfflineModePref() {
+  Preferences p;
+  p.begin(OFFLINE_PREF_NS, false);
+  const bool offline = p.getBool(OFFLINE_PREF_KEY, false);
+  p.end();
+  Serial.printf("[OFFLINE] loaded offline mode: %s\n", offline ? "true" : "false");
+  return offline;
+}
+
+void saveOfflineModePref(bool offline) {
+  Preferences p;
+  p.begin(OFFLINE_PREF_NS, false);
+  p.putBool(OFFLINE_PREF_KEY, offline);
+  p.end();
+  Serial.printf("[OFFLINE] saved offline mode: %s\n", offline ? "true" : "false");
+}
+
+
+==================== FILE: src/wifi/wifi_touch_interface_logic.cpp ====================
+#include "wifi/wifi_touch_interface.h"
+#include "wifi/wifi_touch_interface_ui.h"
+#include "wifi/wifi_touch_interface_internal.h"
+
+#include <SPI.h>
+#include "managers/ScreenManager.h"
+#include "managers/MotionSensorManager.h" 
+#include "config/location_config.h"
+#include "weather/weather_data.h"   
+#include "weather/forecast_data.h"  
+#include "display/display_utils.h"
+#include "wifi/offline_mode_pref.h"
+#include "display/display_pressure.h" // Niezbędne do odczytu i przełączania showPressureAtSeaLevel
+#include "weather/open_meteo_api.h"   // Do pobrania poprawnej wartości weather.pressure po kliknięciu
+#include "config/hardware_config.h"  
+
+#ifndef DEBUG_LONG_PRESS
+#define DEBUG_LONG_PRESS 1
+#endif
+
+extern bool isNtpSyncPending;
+extern bool isLocationSavePending;
+extern bool weatherErrorModeGlobal;  
+extern bool forecastErrorModeGlobal; 
+extern bool weeklyErrorModeGlobal;
+extern bool isOfflineMode;
+
+extern bool isImageDownloadInProgress; 
+
+// Colors
+#define BLACK   0x0000
+#define BLUE    0x001F
+#define RED     0xF800
+#define GREEN   0x07E0
+#define DARK_GREEN 0x0340  
+#define ORANGE 0xFD20  
+#define DARK_BLUE 0x001F  
+#define CYAN    0x07FF
+#define MAGENTA 0xF81F
+#define YELLOW  0xFFE0
+#define WHITE   0xFFFF
+#define GRAY    0x8410
+#define DARKGRAY 0x4208
+#define COLOR_BACKGROUND 0x0000  
+
+extern TFT_eSPI tft; 
+
+Preferences preferences;
+static bool wifiPrefsInitialized = false;
+static void ensureWiFiPrefs() {
+  if (!wifiPrefsInitialized) {
+    preferences.begin("wifi", false);
+    wifiPrefsInitialized = true;
+  }
+}
+
+extern void onWiFiConnectedTasks();
+
+// WiFi management
+String defaultSSID = "YourDefaultWiFi";
+String defaultPassword = "YourDefaultPassword";
+String currentSSID = "";
+String currentPassword = "";
+
+WiFiState currentState = STATE_CONNECTING;
+int selectedNetworkIndex = -1;
+String enteredPassword = "";
+bool capsLock = false;
+bool specialMode = false;  
+
+// Long press detection
+unsigned long touchStartTime = 0;
+bool touchActive = false;
+bool longPressDetected = false;
+unsigned long configModeStartTime = 0;
+
+// WiFi connection monitoring
+unsigned long lastWiFiCheck = 0;
+unsigned long wifiLostTime = 0;
+bool wifiWasConnected = false;
+bool wifiLostDetected = false;
+unsigned long lastReconnectAttempt = 0;
+bool backgroundReconnectActive = false;
+
+bool reconnectAttemptInProgress = false;
+unsigned long reconnectStartTime = 0;
+
+// Network data
+int networkCount = 0;
+String networkNames[20];
+int networkRSSI[20];
+bool networkSecure[20];
+
+// Password visibility toggle
+bool showPassword = false;
+
+// Location selection variables
+LocationMenuState currentMenuState = MENU_MAIN;
+int currentLocationIndex = 0;
+int selectedCityIndex = 0; 
+
+//const char* mainMenuOptions[] = {"Szczecin", "Poznan", "Zlocieniec", "Wlasny GPS"};
+
+String customLatitude = "53.4289";
+String customLongitude = "14.5530";
+bool editingLatitude = true; 
+int coordinatesCursorPos = 0;
+
+void handleTouchInput(int16_t x, int16_t y);
+void handleKeyboardTouch(int16_t x, int16_t y);
+
+void initWiFiTouchInterface() {
+  Serial.println("=== Initializing WiFi Touch Interface ===");
+  
+  preferences.begin("wifi", false);
+  Serial.println("Hardware initialized");
+  
+  defaultSSID = preferences.getString("ssid", "YourWiFi");
+  defaultPassword = preferences.getString("password", "password");
+  
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("WiFi already connected from main.cpp");
+    Serial.printf("Current network: %s\n", WiFi.SSID().c_str());
+    
+    String currentSSID = WiFi.SSID();
+    if (currentSSID != defaultSSID && currentSSID.length() > 0) {
+      Serial.println("Updating saved WiFi credentials to match current connection");
+      preferences.putString("ssid", currentSSID);
+    }
+    
+    currentState = STATE_CONNECTED;
+  } else {
+    Serial.println("No WiFi connection, trying saved credentials...");
+    wifiTouchUI_drawStatusMessage(tft, "Laczenie z WiFi...");
+    
+    isImageDownloadInProgress = true; 
+    
+    WiFi.begin(defaultSSID.c_str(), defaultPassword.c_str());
+    
+    int timeout = 0;
+    while (WiFi.status() != WL_CONNECTED && timeout < 20) {
+      delay(500);
+      yield(); 
+      timeout++;
+      wifiTouchUI_drawStatusMessage(tft, "Laczenie... " + String(timeout) + "/20");
+    }
+    
+    isImageDownloadInProgress = false; 
+    
+    if (WiFi.status() == WL_CONNECTED) {
+      currentState = STATE_CONNECTED;
+      
+      extern ScreenManager& getScreenManager();
+      getScreenManager().resetScreenTimer();
+      Serial.println("Connected to saved WiFi! Screen rotation timer reset for 60s cycle.");
+    } else {
+      Serial.println("Saved WiFi failed, scanning networks...");
+
+      backgroundReconnectActive = true; 
+      lastReconnectAttempt = millis();  
+      Serial.println("Background reconnect activated after sleep mode failure");
+      
+      currentState = STATE_SCAN_NETWORKS;
+      
+      yield(); 
+      scanNetworks();
+      drawNetworkList(tft);
+
+      tft.fillRect(10, 210, 300, 25, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setTextSize(1);
+      tft.setCursor(15, 220);
+      tft.println("Brak WiFi - Polacz co 19s lub wybierz siec");
+    }
+  }
+}
+
+void handleWiFiTouchLoop(TFT_eSPI& tft) {
+  uint16_t x, y;
+  
+  checkWiFiConnection();
+  handleWiFiLoss();
+  handleBackgroundReconnect();
+  handleConfigModeTimeout();
+  
+  if (currentState != STATE_CONFIG_MODE) {
+    handleLongPress(tft);
+  } else {
+    touchActive = false;
+    longPressDetected = false;
+  }
+  
+  if (tft.getTouch(&x, &y)) {
+
+    extern MotionSensorManager& getMotionSensorManager();
+    if (getMotionSensorManager().isGhostTouchProtectionActive()) {
+        Serial.println("👻 Ghost Touch Detected & Ignored (Voltage spike)");
+        return; 
+    }
+    
+    extern ScreenManager& getScreenManager();
+    getScreenManager().resetScreenTimer();
+  
+    getMotionSensorManager().handleMotionInterrupt(); 
+
+    Serial.printf("Calibrated Touch: X=%d, Y=%d\n", x, y);
+    handleTouchInput((int16_t)x, (int16_t)y);
+    delay(150); 
+  }
+}
+
+bool checkWiFiLongPress(TFT_eSPI& tft) {
+  handleLongPress(tft);
+  
+  if (longPressDetected) {
+    longPressDetected = false; 
+    return true;
+  }
+  return false;
+}
+
+void enterWiFiConfigMode(TFT_eSPI& tft) {
+  enterConfigMode();
+}
+
+bool isWiFiConfigActive() {
+  return (currentState == STATE_CONFIG_MODE ||
+          currentState == STATE_SCAN_NETWORKS ||
+          currentState == STATE_ENTER_PASSWORD ||
+          currentState == STATE_SELECT_LOCATION ||
+          currentState == STATE_ENTER_COORDINATES);
+}
+
+void exitWiFiConfigMode() {
+  currentState = STATE_CONNECTED;
+}
+ 
+void scanNetworks() {
+  drawStatusMessage(tft, "Szukam sieci...");
+  
+  isImageDownloadInProgress = true; 
+  WiFi.disconnect(true, true); 
+  delay(200);
+  yield(); 
+  WiFi.mode(WIFI_STA);
+  delay(200);
+  yield(); 
+
+  networkCount = WiFi.scanNetworks();
+  Serial.printf("Found %d networks\n", networkCount);
+  
+  isImageDownloadInProgress = false; 
+  
+  if (networkCount == 0) {
+    drawStatusMessage(tft, "No networks found");
+    delay(2000);
+    return;
+  }
+  
+  for (int i = 0; i < networkCount && i < 20; i++) {
+    networkNames[i] = WiFi.SSID(i);
+    networkRSSI[i] = WiFi.RSSI(i);
+    networkSecure[i] = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+    Serial.printf("Network %d: %s (%d dBm) %s\n", i, networkNames[i].c_str(), networkRSSI[i], networkSecure[i] ? "SECURE" : "OPEN");
+  }
+}
+
+void connectToWiFi() {
+  drawStatusMessage(tft, "Laczenie z " + currentSSID + "...");
+  Serial.println("Connecting to: " + currentSSID);
+  
+  isImageDownloadInProgress = true; 
+  currentPassword = enteredPassword;
+  WiFi.begin(currentSSID.c_str(), currentPassword.c_str());
+  
+  int timeout = 0;
+  while (WiFi.status() != WL_CONNECTED && timeout < 30) {
+    delay(500);
+    yield(); 
+    Serial.print(".");
+    timeout++;
+    drawStatusMessage(tft, "Laczenie... " + String(timeout) + "/30");
+  }
+  
+  isImageDownloadInProgress = false; 
+  
+  if (WiFi.status() == WL_CONNECTED) {
+    ensureWiFiPrefs();
+    preferences.putString("ssid", currentSSID);
+    preferences.putString("password", currentPassword);
+
+    if (isOfflineMode) {
+      isOfflineMode = false;
+      saveOfflineModePref(false);
+      Serial.println("[WiFi] connected -> leaving OFFLINE mode");
+    }
+    
+    extern ScreenManager& getScreenManager();
+    getScreenManager().resetScreenTimer();
+    
+    onWiFiConnectedTasks();
+
+    currentState = STATE_CONNECTED;
+    drawConnectedScreen(tft);
+    Serial.println("\nConnected successfully! Screen timer reset for 60s cycle.");
+
+    delay(1000);
+    tft.fillScreen(COLOR_BACKGROUND);
+    extern void forceScreenRefresh(TFT_eSPI& tft);
+    forceScreenRefresh(tft);
+
+  } else {
+    Serial.println("\nConnection failed!");
+    tft.fillScreen(RED);
+    tft.setTextColor(WHITE);
+    tft.setTextSize(2);
+    tft.setCursor(10, 100);
+    tft.println("BLAD!");
+    tft.setCursor(10, 130);
+    tft.println("Dotknij aby powtorzyc");
+    
+    delay(DELAY_SUCCESS_DISPLAY);
+    currentState = STATE_SCAN_NETWORKS;
+    drawNetworkList(tft);
+  }
+}
+
+extern void forceScreenRefresh(TFT_eSPI& tft);
+
+void handleLongPress(TFT_eSPI& tft) {
+  if (currentState != STATE_CONNECTED) {
+      touchActive = false; 
+      return; 
+  }
+
+  uint16_t x, y;
+  bool currentTouch = tft.getTouch(&x, &y);
+
+#if DEBUG_LONG_PRESS
+  static unsigned long lastProgressLogMs = 0;
+  static unsigned long lastLostLogMs = 0;
+#endif
+
+  static unsigned long lastTouchSeenMs = 0;
+  const unsigned long TOUCH_GLITCH_TOLERANCE_MS = 120;
+  const unsigned long TAP_REFRESH_MAX_MS = 700;
+  
+  // ZMIANA: Dodano statyczne zmienne startowe touch do precyzyjnego pozycjonowania kliknięcia
+  static uint16_t touchStartX = 0;
+  static uint16_t touchStartY = 0;
+
+  if (currentTouch) {
+    lastTouchSeenMs = millis();
+    extern ScreenManager& getScreenManager();
+    getScreenManager().resetScreenTimer();
+  }
+  
+  if (currentTouch && !touchActive) {
+    // Zapamiętaj współrzędne początku kliknięcia
+    touchStartX = x;
+    touchStartY = y;
+
+    touchStartTime = millis();
+    touchActive = true;
+    longPressDetected = false;
+#if DEBUG_LONG_PRESS
+    Serial.printf("[LP] START x=%u y=%u state=%d\n", x, y, currentState);
+    lastProgressLogMs = 0;
+#endif
+  }
+  else if (!currentTouch && touchActive) {
+    if ((millis() - lastTouchSeenMs) < TOUCH_GLITCH_TOLERANCE_MS) {
+      return;
+    }
+
+    unsigned long elapsed = millis() - touchStartTime;
+
+#if DEBUG_LONG_PRESS
+    unsigned long now = millis();
+    if (elapsed < WIFI_LONG_PRESS_TIME && (now - lastLostLogMs) > 150) {
+      lastLostLogMs = now;
+      Serial.printf("[LP] LOST/END elapsed=%lu ms (<%u) state=%d\n", elapsed, (unsigned)WIFI_LONG_PRESS_TIME, currentState);
+    }
+#endif
+    
+    if (elapsed >= 200 && elapsed < WIFI_LONG_PRESS_TIME) {
+      if (elapsed <= TAP_REFRESH_MAX_MS) {
+        
+        // ==============================================================
+        // ZMIANA: PRZYCHWYCENIE KLIKNIĘCIA W PRZYCISK CIŚNIENIA NA EKRANIE CIŚNIENIA
+        // ==============================================================
+        extern ScreenManager& getScreenManager();
+        if (getScreenManager().getCurrentScreen() == SCREEN_PRESSURE) {
+            // Przycisk znajduje się na X: 15 do 185, Y: 202 do 232 (dodano tolerancję 5px)
+            if (touchStartX >= 10 && touchStartX <= 190 && touchStartY >= 195 && touchStartY <= 235) {
+                Serial.println("🎯 [PIR] Kliknięto przycisk zmiany wysokości ciśnienia!");
+                
+                // 1. Zmiana stanu
+                showPressureAtSeaLevel = !showPressureAtSeaLevel;
+                
+                // 2. === NOWOŚĆ: TRWAŁY ZAPIS DO PAMIĘCI FLASH ===
+                Preferences prefs;
+                prefs.begin("settings", false); // false = tryb zapisu
+                prefs.putBool("msl_mode", showPressureAtSeaLevel);
+                prefs.end();
+                Serial.println("💾 Zapisano trwale tryb ciśnienia: " + String(showPressureAtSeaLevel ? "MSL" : "GRUNT"));
+                // ================================================
+                
+                // 3. Od razu zaktualizuj odczyt bieżący stacji
+                if (isOpenMeteoDataValid()) {
+                    const float* onlineData = getOpenMeteoPressureHistory();
+                    weather.pressure = onlineData[11];
+                }
+                
+                forceScreenRefresh(tft); // Przerysuj ekran w nowym trybie
+                touchActive = false;
+                longPressDetected = false;
+                return; // PRZERYWAMY pętlę, aby zapobiec przełączeniu ekranu TFT na kolejny!
+            }
+        }
+        // ==============================================================
+
+        Serial.println("Touch released on Main Screen - Refreshing...");
+        forceScreenRefresh(tft);
+      }
+    }
+    
+    touchActive = false;
+    longPressDetected = false;
+  }
+  else if (currentTouch && touchActive && !longPressDetected) {
+    
+    if (millis() - touchStartTime >= WIFI_LONG_PRESS_TIME) { 
+      longPressDetected = true;
+#if DEBUG_LONG_PRESS
+      Serial.printf("[LP] TRIGGER elapsed=%lu ms state=%d\n", millis() - touchStartTime, currentState);
+#endif
+      Serial.println("LONG PRESS - Config Mode!");
+    }
+    else {
+      unsigned long elapsed = millis() - touchStartTime;
+      
+      if (elapsed >= 200 && elapsed < WIFI_LONG_PRESS_TIME) {
+        int progress = map(elapsed, 200, WIFI_LONG_PRESS_TIME, 0, 100);
+        if (progress < 0) progress = 0;
+        if (progress > 100) progress = 100;
+
+#if DEBUG_LONG_PRESS
+        if ((millis() - lastProgressLogMs) > 250) {
+          lastProgressLogMs = millis();
+          Serial.printf("[LP] progress=%d%% elapsed=%lu ms state=%d touch=%d\n", progress, elapsed, currentState, (int)currentTouch);
+        }
+#endif
+        
+        tft.fillRect(10, 10, 300, 20, BLACK);
+        tft.drawRect(10, 10, 300, 20, WHITE);
+        
+        if (progress > 0) {
+            tft.fillRect(12, 12, (progress * 296) / 100, 16, YELLOW);
+        }
+        
+        tft.setTextColor(WHITE);
+        tft.setTextSize(1);
+        tft.setTextDatum(TL_DATUM);
+        tft.drawString("Trzymaj...", 130, 35);
+      }
+    }
+  }
+}
+
+void handleConfigModeTimeout() {
+  if (currentState == STATE_CONFIG_MODE) {
+    unsigned long elapsed = millis() - configModeStartTime;
+
+    if (elapsed >= WIFI_CONFIG_MODE_TIMEOUT) { 
+      Serial.println("Config mode timeout - returning to normal operation");
+      currentState = STATE_CONNECTED;
+      tft.fillScreen(COLOR_BACKGROUND);
+    } else {
+      static unsigned long lastUpdate = 0;
+      if (millis() - lastUpdate > 1000) { 
+        lastUpdate = millis();
+        int remaining = (WIFI_CONFIG_MODE_TIMEOUT - elapsed) / 1000;
+
+        tft.fillRect(240, 222, 72, 12, DARKGRAY);
+        tft.setTextColor(YELLOW, DARKGRAY);
+        tft.setTextSize(1);
+        tft.setCursor(242, 224);
+        tft.printf("Exit:%d", remaining);
+      }
+    }
+  }
+}
+
+void enterConfigMode() {
+  Serial.println("Entering CONFIG MODE for 120 seconds");
+  currentState = STATE_CONFIG_MODE;
+  configModeStartTime = millis();
+  WiFi.disconnect();
+  scanNetworks();
+  drawConfigModeScreen();
+}
+
+bool isWiFiLost() {
+  return wifiLostDetected || (currentState == STATE_SCAN_NETWORKS && backgroundReconnectActive);
+}
+
+void handleBackgroundReconnect() {
+  if (!backgroundReconnectActive || currentState != STATE_SCAN_NETWORKS) {
+    return;
+  }
+
+  if (reconnectAttemptInProgress) {
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.println("Background reconnect SUCCESS! Exiting scan mode.");
+      
+      isImageDownloadInProgress = false; 
+      
+      backgroundReconnectActive = false;
+      reconnectAttemptInProgress = false;
+      currentState = STATE_CONNECTED;
+      wifiLostDetected = false;
+      wifiLostTime = 0;
+      
+      extern ScreenManager& getScreenManager();
+      getScreenManager().resetScreenTimer();
+      
+      onWiFiConnectedTasks();
+      
+      Serial.println("Reconnected! Resuming normal operation.");
+      return;
+    }
+    
+    if (millis() - reconnectStartTime > WIFI_CONNECTION_TIMEOUT) { 
+      Serial.println("Background reconnect attempt timed out, will retry in 19s...");
+      
+      isImageDownloadInProgress = false; 
+      
+      reconnectAttemptInProgress = false; 
+      lastReconnectAttempt = millis(); 
+      WiFi.disconnect(); 
+    }
+    
+    return;
+  }
+
+  if (isImageDownloadInProgress) {
+    Serial.println("⏸️ WiFi auto-reconnect SKIPPED - image download in progress");
+    return; 
+  }
+  
+  if (millis() - lastReconnectAttempt >= WIFI_RECONNECT_INTERVAL) {
+    String savedSSID = preferences.getString("ssid", "");
+    String savedPassword = preferences.getString("password", "");
+    
+    if (savedSSID.length() > 0) {
+      Serial.printf("Background auto-reconnect to: %s (scan mode)\n", savedSSID.c_str());
+      
+      isImageDownloadInProgress = true; 
+      reconnectAttemptInProgress = true; 
+      reconnectStartTime = millis();     
+      
+      WiFi.begin(savedSSID.c_str(), savedPassword.c_str()); 
+      
+      tft.fillRect(10, 210, 300, 25, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setTextSize(1);
+      tft.setCursor(15, 220);
+      tft.printf("Trying saved WiFi... or select network");
+      
+    } else {
+      Serial.println("No saved WiFi credentials, resetting timer");
+      lastReconnectAttempt = millis();
+    }
+  }
+
+  if (!reconnectAttemptInProgress) {
+    static unsigned long lastUpdateTime = 0;
+    if (millis() - lastUpdateTime > WIFI_UI_UPDATE_INTERVAL) { 
+      lastUpdateTime = millis();
+      unsigned long elapsed = millis() - lastReconnectAttempt;
+      int nextAttempt = (WIFI_RECONNECT_INTERVAL - elapsed) / 1000;
+      
+      if (nextAttempt > 0 && nextAttempt <= 19) {
+        tft.fillRect(240, 193, 75, 15, BLUE); 
+        tft.setTextColor(WHITE);
+        tft.setTextSize(1);
+        tft.setCursor(248, 197); 
+        tft.printf("Next: %ds", nextAttempt);
+      }
+    }
+  }
+}
+
+bool wifiTouch_isConnected() {
+  return WiFi.status() == WL_CONNECTED;
+}
+
+void checkWiFiConnection() {
+  if (millis() - lastWiFiCheck > WIFI_STATUS_CHECK_INTERVAL) {
+    lastWiFiCheck = millis();
+    
+    bool isConnected = (WiFi.status() == WL_CONNECTED);
+    
+    if (currentState == STATE_CONNECTED) {
+      if (!isConnected && wifiWasConnected) {
+        if (!wifiLostDetected) {
+          wifiLostDetected = true;
+          wifiLostTime = millis();
+          lastReconnectAttempt = millis();
+          Serial.printf("WiFi LOST! Starting %d-second countdown...\n", WIFI_LOSS_TIMEOUT/1000);
+          if (!touchActive) {
+              drawConnectedScreen(tft); 
+          }
+        }
+      } else if (isConnected && wifiLostDetected) {
+        wifiLostDetected = false;
+        Serial.println("WiFi RECONNECTED! Canceling auto-reconnect.");
+        if (!touchActive) {
+            drawConnectedScreen(tft);
+        }
+      }
+    }
+    
+    wifiWasConnected = isConnected;
+  }
+}
+
+void handleWiFiLoss() {
+  if (!wifiLostDetected || currentState != STATE_CONNECTED) {
+    return;
+  }
+
+  unsigned long elapsed = millis() - wifiLostTime;
+
+  if (reconnectAttemptInProgress) {
+    if (WiFi.status() == WL_CONNECTED) {
+      Serial.println("Auto-reconnect SUCCESS!");
+      
+      isImageDownloadInProgress = false; 
+      
+      wifiLostDetected = false;
+      reconnectAttemptInProgress = false;
+      drawConnectedScreen(tft); 
+      
+      extern ScreenManager& getScreenManager();
+      getScreenManager().resetScreenTimer();
+      return;
+    }
+    
+    if (millis() - reconnectStartTime > WIFI_CONNECTION_TIMEOUT) { 
+      Serial.println("Auto-reconnect attempt timed out, will retry in 19s...");
+      
+      isImageDownloadInProgress = false; 
+      
+      reconnectAttemptInProgress = false; 
+      lastReconnectAttempt = millis();    
+      WiFi.disconnect();                  
+    }
+    return;
+  }
+
+  if (isImageDownloadInProgress) {
+    Serial.println("⏸️ WiFi loss reconnect SKIPPED - image download in progress");
+    return; 
+  }
+  
+  if (elapsed < WIFI_LOSS_TIMEOUT && millis() - lastReconnectAttempt >= WIFI_RECONNECT_INTERVAL) {
+    String savedSSID = preferences.getString("ssid", "");
+    String savedPassword = preferences.getString("password", "");
+    
+    if (savedSSID.length() > 0) {
+      Serial.printf("Auto-reconnect attempt to: %s (grace period)\n", savedSSID.c_str());
+      
+      isImageDownloadInProgress = true;  
+      reconnectAttemptInProgress = true; 
+      reconnectStartTime = millis();     
+      
+      WiFi.begin(savedSSID.c_str(), savedPassword.c_str()); 
+    } else {
+      Serial.println("No saved WiFi credentials, resetting timer");
+      lastReconnectAttempt = millis();
+    }
+  }
+
+  if (elapsed >= WIFI_LOSS_TIMEOUT) {
+    Serial.printf("%d seconds elapsed. Grace period over. Starting network scan...\n", WIFI_LOSS_TIMEOUT/1000);
+
+    if (reconnectAttemptInProgress) {
+       unsigned long finalWaitStart = millis();
+       while(millis() - finalWaitStart < 3000 && WiFi.status() != WL_CONNECTED) { 
+         delay(100); 
+       }
+       
+       if (WiFi.status() == WL_CONNECTED) {
+          Serial.println("FINAL auto-reconnect SUCCESS!");
+          
+          isImageDownloadInProgress = false; 
+          
+          wifiLostDetected = false;
+          reconnectAttemptInProgress = false;
+          drawConnectedScreen(tft);
+          return;
+       }
+    }
+    
+    isImageDownloadInProgress = false; 
+    
+    Serial.println("All reconnect attempts failed. Starting network scan...");
+    wifiLostDetected = false;
+    reconnectAttemptInProgress = false;
+    backgroundReconnectActive = true; 
+    lastReconnectAttempt = millis();  
+    currentState = STATE_SCAN_NETWORKS;
+    
+    WiFi.disconnect();
+      
+    scanNetworks();
+    drawNetworkList(tft);
+      
+    tft.fillRect(10, 210, 300, 25, YELLOW);
+    tft.setTextColor(BLACK);
+    tft.setTextSize(1);
+    tft.setCursor(15, 220);
+    tft.println("Brak WiFi - Polacz co 19s lub wybierz siec");
+      
+  } else {
+    static unsigned long lastCountdownUpdate = 0;
+    if (millis() - lastCountdownUpdate > 1000) {
+      lastCountdownUpdate = millis();
+      if (!touchActive) {
+        drawConnectedScreen(tft); 
+      }
+    }
+  }
+}
+
+void enterLocationSelectionMode(TFT_eSPI& tft) {
+  Serial.println("Entering LOCATION SELECTION MODE");
+  currentState = STATE_SELECT_LOCATION;
+  currentMenuState = MENU_MAIN; 
+  currentLocationIndex = 0;
+  selectedCityIndex = 0;
+  drawLocationScreen(tft);
+}
+
+void enterCoordinatesMode(TFT_eSPI& tft) {
+  Serial.println("Entering CUSTOM COORDINATES MODE");
+  currentState = STATE_ENTER_COORDINATES;
+  
+  WeatherLocation currentLoc = locationManager.getCurrentLocation();
+  customLatitude = String(currentLoc.latitude, 4);
+  customLongitude = String(currentLoc.longitude, 4);
+  editingLatitude = true;
+  coordinatesCursorPos = 0;
+  
+  drawCoordinatesScreen(tft);
+}
+
+==================== FILE: src/wifi/wifi_touch_interface_ui.cpp ====================
+#include "wifi/wifi_touch_interface_ui.h"
+#include "wifi/wifi_touch_interface_internal.h"
+
+#include "display/display_utils.h"
+#include "config/timing_config.h"
+#include "config/hardware_config.h"
+#include "managers/ScreenManager.h"
+#include "managers/MotionSensorManager.h"
+#include "config/location_config.h"
+#include "wifi/offline_mode_pref.h"
+#include "weather/weather_data.h"
+#include "weather/forecast_data.h"
+#include "managers/GithubUpdateManager.h" // <-- DODANE
+
+// Temporary debug for location/custom GPS rendering
+#ifndef DEBUG_LOCATION_UI
+#define DEBUG_LOCATION_UI 1
+#endif
+
+// ZMIENNE DO OBSŁUGI PRZEWIJANIA LISTY SIECI WIFI
+static int networkScrollOffset = 0;       // Do głównego ekranu sieci
+static int configNetworkScrollOffset = 0; // Do trybu konfiguracji
+
+// Colors duplicated from original file (UI concern)
+#define BLACK   0x0000
+#define BLUE    0x001F
+#define RED     0xF800
+#define GREEN   0x07E0
+#define DARK_GREEN 0x0340
+#define ORANGE 0xFD20
+#define DARK_BLUE 0x001F
+#define CYAN    0x07FF
+#define MAGENTA 0xF81F
+#define PURPLE  0xF81F
+#define YELLOW  0xFFE0
+#define WHITE   0xFFFF
+#define GRAY    0x8410
+#define DARKGRAY 0x4208
+#define COLOR_BACKGROUND 0x0000
+
+extern bool isOfflineMode;
+extern void onWiFiConnectedTasks();
+extern void forceScreenRefresh(TFT_eSPI& tft);
+
+static void saveTouchCalibrationToNvs(const uint16_t calData[5]) {
+  Preferences touchPrefs;
+  if (!touchPrefs.begin("touch_cal", false)) {
+    Serial.println("❌ [TOUCH CAL] Nie mozna otworzyc NVS namespace 'touch_cal'.");
+    return;
+  }
+
+  for (int i = 0; i < 5; ++i) {
+    const String key = "c" + String(i);
+    touchPrefs.putUShort(key.c_str(), calData[i]);
+  }
+  touchPrefs.putBool("cal_done", true);
+  touchPrefs.end();
+}
+
+static void runTouchCalibrationFromMenu(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(10, 10);
+  tft.println("KALIBRACJA DOTYKU");
+  tft.setTextSize(1);
+  tft.setCursor(10, 45);
+  tft.println("Dotknij krzyzyki w rogach.");
+  tft.setCursor(10, 62);
+  tft.println("Wykonaj to precyzyjnie.");
+  delay(700);
+
+  uint16_t calData[5] = {0, 0, 0, 0, 0};
+  tft.calibrateTouch(calData, TFT_MAGENTA, TFT_BLACK, 15);
+
+  uint16_t* activeCal = getTouchCalibration();
+  if (activeCal != nullptr) {
+    for (int i = 0; i < 5; ++i) activeCal[i] = calData[i];
+  }
+  tft.setTouch(calData);
+  saveTouchCalibrationToNvs(calData);
+
+  Serial.printf("✅ [TOUCH CAL] Zapisano: [%u, %u, %u, %u, %u]\n",
+                calData[0], calData[1], calData[2], calData[3], calData[4]);
+
+  tft.fillScreen(BLACK);
+  tft.setTextColor(GREEN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 85);
+  tft.println("KALIBRACJA OK");
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setCursor(10, 120);
+  tft.println("Dane zapisane trwale (NVS).");
+  tft.setCursor(10, 140);
+  tft.println("Nowe ustawienia aktywne od razu.");
+  delay(1200);
+}
+
+// ===== Public API wrappers =====
+
+void drawStatusMessage(TFT_eSPI& tft, String message) { wifiTouchUI_drawStatusMessage(tft, message); }
+void drawConnectedScreen(TFT_eSPI& tft) { wifiTouchUI_drawConnectedScreen(tft); }
+void drawNetworkList(TFT_eSPI& tft) { wifiTouchUI_drawNetworkList(tft); }
+void drawPasswordScreen() { wifiTouchUI_drawPasswordScreen(tft); }
+void drawKeyboard() { wifiTouchUI_drawKeyboard(tft); }
+void drawConfigModeScreen() { wifiTouchUI_drawConfigModeScreen(tft); }
+
+void drawLocationScreen(TFT_eSPI& tft) { wifiTouchUI_drawLocationScreen(tft); }
+void handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft) { wifiTouchUI_handleLocationTouch(x, y, tft); }
+void enterLocationSelectionMode(TFT_eSPI& tft); 
+
+void drawCoordinatesScreen(TFT_eSPI& tft) { wifiTouchUI_drawCoordinatesScreen(tft); }
+void handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft) { wifiTouchUI_handleCoordinatesTouch(x, y, tft); }
+void enterCoordinatesMode(TFT_eSPI& tft); 
+
+void handleTouchInput(int16_t x, int16_t y) { wifiTouchUI_handleTouchInput(x, y, tft); }
+void handleKeyboardTouch(int16_t x, int16_t y) { wifiTouchUI_handleKeyboardTouch(x, y, tft); }
+
+// ===== Drawing functions =====
+
+void wifiTouchUI_drawStatusMessage(TFT_eSPI& tft, const String& message) {
+  tft.fillScreen(BLACK);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.drawString(message, tft.width() / 2, tft.height() / 2);
+}
+
+void wifiTouchUI_drawConnectedScreen(TFT_eSPI& tft) {
+  tft.fillScreen(DARK_BLUE);
+
+  if (wifiLostDetected || WiFi.status() != WL_CONNECTED) {
+    tft.setTextColor(ORANGE);
+    tft.setTextSize(2);
+    tft.setTextDatum(MC_DATUM);
+    tft.drawString("UTRACONO POLACZENIE WIFI!", 160, 41);
+  } else {
+    tft.setTextColor(WHITE);
+    tft.setTextSize(2);
+    tft.setCursor(30, 50);
+    tft.println("POLACZONY!");
+  }
+
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setCursor(10, 100);
+  tft.println("Network: " + WiFi.SSID());
+  tft.setCursor(10, 120);
+  if (WiFi.status() == WL_CONNECTED) tft.println("IP: " + WiFi.localIP().toString());
+  else tft.println("IP: ---.---.---.---");
+
+  tft.setCursor(10, 140);
+  tft.println("Signal: " + String(WiFi.RSSI()) + " dBm");
+
+  if (wifiLostDetected) {
+    unsigned long elapsed = millis() - wifiLostTime;
+    int remaining = (WIFI_LOSS_TIMEOUT - elapsed) / 1000;
+    if (remaining > 0) {
+      tft.fillRect(10, 160, 300, 20, RED);
+      tft.setTextColor(WHITE);
+      tft.setCursor(15, 165);
+      tft.printf("Brak WiFi! Polacz za: %d sek (auto. proba: 9s)", remaining);
+    }
+  }
+}
+
+void wifiTouchUI_drawNetworkList(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(WHITE, BLACK);
+  tft.setTextSize(1);
+  tft.setFreeFont(NULL);
+
+  tft.setCursor(10, 5);
+  tft.println("Wybierz siec WiFi:");
+
+  int yPos = 30;
+  // Pokazujemy 6 na raz, żeby było widać scrolla
+  int maxVisible = 6;
+  
+  for (int i = 0; i < min(maxVisible, networkCount - networkScrollOffset); i++) {
+    int netIdx = i + networkScrollOffset;
+    
+    if (netIdx == selectedNetworkIndex) tft.fillRect(0, yPos - 2, 240, 30, BLUE);
+
+    tft.setTextColor(WHITE);
+    tft.setCursor(10, yPos + 5);
+    if (networkSecure[netIdx]) tft.print("[*] ");
+    else tft.print("[ ] ");
+
+    String displayName = networkNames[netIdx];
+    if (displayName.length() > 22) displayName = displayName.substring(0, 22) + "..";
+    tft.print(displayName);
+
+    tft.setCursor(200, yPos + 5);
+    tft.print(networkRSSI[netIdx]);
+
+    yPos += 30;
+  }
+
+  // --- PRAWE MENU PRZYCISKÓW ---
+  tft.setTextDatum(MC_DATUM);
+
+  // 1. UP
+  tft.fillRect(240, 10, 75, 30, DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.drawString("GORA", 240 + 75 / 2, 10 + 30 / 2);
+
+  // 2. OFFLINE
+  tft.fillRect(240, 60, 75, 30, ORANGE);
+  tft.setTextColor(BLACK);
+  tft.drawString("OFFLINE", 240 + 75 / 2, 60 + 30 / 2);
+
+  // 3. ODSWIEZ
+  tft.fillRect(240, 110, 75, 30, BLUE);
+  tft.setTextColor(WHITE);
+  tft.drawString("ODSWIEZ", 240 + 75 / 2, 110 + 30 / 2);
+
+  // 4. DOWN
+  tft.fillRect(240, 160, 75, 30, DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.drawString("DOL", 240 + 75 / 2, 160 + 30 / 2);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_drawKeyboard(TFT_eSPI& tft) {
+  String keys[4][12];
+
+  if (specialMode) {
+    String specialKeys[4][12] = {
+      {"!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+"},
+      {"{", "}", "|", "\\", ":", "\"", "<", ">", "?", "~", "`", "="},
+      {"[", "]", ";", "'", ",", ".", "/", "-", "€", "£", "¥", "§"},
+      {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "±", "×"}
+    };
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 12; j++) keys[i][j] = specialKeys[i][j];
+  } else {
+    String normalKeys[4][12] = {
+      {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", "#"},
+      {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "!", "?"},
+      {"a", "s", "d", "f", "g", "h", "j", "k", "l", ".", "_", "-"},
+      {"z", "x", "c", "v", "b", "n", "m", ",", ";", ":", "&", "*"}
+    };
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 12; j++) keys[i][j] = normalKeys[i][j];
+  }
+
+  int keyWidth = 25;
+  int keyHeight = 28;
+  int startY = 85;
+
+  for (int row = 0; row < 4; row++) {
+    for (int col = 0; col < 12; col++) {
+      if (keys[row][col] != "") {
+        int x = col * (keyWidth + 1) + 2;
+        int y = row * (keyHeight + 1) + startY;
+
+        tft.fillRect(x, y, keyWidth, keyHeight, DARKGRAY);
+        tft.drawRect(x, y, keyWidth, keyHeight, WHITE);
+
+        String keyLabel = keys[row][col];
+        if (!specialMode && capsLock && keyLabel.length() == 1 && keyLabel[0] >= 'a' && keyLabel[0] <= 'z') keyLabel.toUpperCase();
+
+        tft.setTextColor(WHITE);
+        tft.setTextSize(1);
+        tft.setCursor(x + 8, y + 12);
+        tft.print(keyLabel);
+      }
+    }
+  }
+
+  int specialY = startY + 4 * (keyHeight + 1);
+
+  if (specialMode) {
+    tft.fillRect(2, specialY, 35, keyHeight, MAGENTA);
+    tft.drawRect(2, specialY, 35, keyHeight, WHITE);
+    tft.setTextColor(WHITE);
+    tft.setCursor(8, specialY + 10);
+    tft.print("ABC");
+  } else {
+    tft.fillRect(2, specialY, 35, keyHeight, capsLock ? BLUE : DARKGRAY);
+    tft.drawRect(2, specialY, 35, keyHeight, WHITE);
+    tft.setTextColor(WHITE);
+    tft.setCursor(10, specialY + 10);
+    tft.print("CAPS");
+  }
+
+  tft.fillRect(40, specialY, 35, keyHeight, specialMode ? CYAN : DARKGRAY);
+  tft.drawRect(40, specialY, 35, keyHeight, WHITE);
+  tft.setTextColor(WHITE);
+  tft.setCursor(48, specialY + 10);
+  tft.print("!@#");
+
+  tft.fillRect(80, specialY, 60, keyHeight, DARKGRAY);
+  tft.drawRect(80, specialY, 60, keyHeight, WHITE);
+  tft.setCursor(100, specialY + 10);
+  tft.print("SPACE");
+
+  tft.fillRect(145, specialY, 35, keyHeight, DARKGRAY);
+  tft.drawRect(145, specialY, 35, keyHeight, WHITE);
+  tft.setCursor(155, specialY + 10);
+  tft.print("DEL");
+
+  tft.fillRect(185, specialY, 50, keyHeight, GREEN);
+  tft.drawRect(185, specialY, 50, keyHeight, WHITE);
+  tft.setCursor(195, specialY + 10);
+  tft.print("CONN");
+
+  tft.fillRect(240, specialY, 75, keyHeight, RED);
+  tft.drawRect(240, specialY, 75, keyHeight, WHITE);
+  tft.setTextColor(WHITE);
+  tft.setCursor(255, specialY + 10);
+  tft.print("COFNIJ");
+}
+
+void wifiTouchUI_drawPasswordScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setCursor(10, 10);
+  tft.println("Wpisz haslo dla:");
+  tft.setCursor(10, 25);
+  tft.println(networkNames[selectedNetworkIndex]);
+
+  tft.drawRect(10, 50, 220, 25, WHITE);
+  tft.fillRect(11, 51, 218, 23, BLACK);
+  tft.setCursor(15, 58);
+
+  String displayPassword = "";
+  if (showPassword) displayPassword = enteredPassword;
+  else for (int i = 0; i < enteredPassword.length(); i++) displayPassword += "*";
+  tft.print(displayPassword);
+
+  tft.fillRect(240, 50, 75, 25, showPassword ? GREEN : GRAY);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setCursor(250, 58);
+  tft.print(showPassword ? "UKRYJ" : "POKAZ");
+
+  wifiTouchUI_drawKeyboard(tft);
+}
+
+void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 5);
+  tft.println("MENU"); // Zmiana z "TRYB KONFIGURACJI"
+
+  // 1. Przycisk Kalibracji
+  tft.fillRect(110, 4, 100, 30, DARK_GREEN);
+  tft.drawRect(110, 4, 100, 30, WHITE);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setTextDatum(MC_DATUM);
+  tft.drawString("KALIBRACJA", 110 + 100 / 2, 13);
+  tft.drawString("EKRANU", 110 + 100 / 2, 24);
+
+  // 2. Przycisk Aktualizacji (Zmieniono kolor na BLUE)
+  tft.fillRect(215, 4, 100, 30, BLUE);
+  tft.drawRect(215, 4, 100, 30, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("AKTUALIZUJ", 215 + 100 / 2, 13);
+  tft.drawString("SYSTEM", 215 + 100 / 2, 24);
+
+  tft.setTextDatum(TL_DATUM);
+
+  // Strzałki nawigacji
+  if (networkCount > 5) {
+    tft.fillRect(275, 50, 40, 35, DARKGRAY);
+    tft.setTextColor(WHITE);
+    tft.setTextDatum(MC_DATUM);
+    tft.drawString("UP", 275 + 20, 50 + 17);
+
+    tft.fillRect(275, 110, 40, 35, DARKGRAY);
+    tft.drawString("DN", 275 + 20, 110 + 17);
+    tft.setTextDatum(TL_DATUM);
+  }
+
+  int yPos = 35;
+  for (int i = 0; i < min(5, networkCount - configNetworkScrollOffset); i++) {
+    int netIdx = i + configNetworkScrollOffset;
+    
+    tft.setTextColor(WHITE);
+    tft.setCursor(10, yPos + 5);
+
+    if (networkSecure[netIdx]) tft.print("[*] ");
+    else tft.print("[ ] ");
+
+    String displayName = networkNames[netIdx];
+    if (displayName.length() > 22) displayName = displayName.substring(0, 22) + "...";
+    tft.print(displayName);
+
+    tft.setCursor(240, yPos + 5);
+    tft.print(networkRSSI[netIdx]);
+
+    yPos += 25;
+  }
+
+  int btnY = 190;
+  int btnH = 45;
+  int btnW = 75;
+  int gap = 3;
+
+  tft.setTextSize(1);
+  tft.setTextDatum(MC_DATUM);
+
+  tft.fillRect(2, btnY, btnW, btnH, BLUE);
+  tft.setTextColor(WHITE);
+  tft.drawString("ODSWIEZ", 2 + btnW / 2, btnY + btnH / 2);
+
+  tft.fillRect(2 + btnW + gap, btnY, btnW, btnH, MAGENTA);
+  tft.setTextColor(WHITE);
+  tft.drawString("MIASTO", 2 + btnW + gap + btnW / 2, btnY + btnH / 2);
+
+  if (isOfflineMode) {
+    tft.fillRect(2 + 2 * (btnW + gap), btnY, btnW, btnH, GREEN);
+    tft.setTextColor(BLACK);
+    tft.drawString("ONLINE", 2 + 2 * (btnW + gap) + btnW / 2, btnY + btnH / 2);
+  } else {
+    tft.fillRect(2 + 2 * (btnW + gap), btnY, btnW, btnH, ORANGE);
+    tft.setTextColor(BLACK);
+    tft.drawString("OFFLINE", 2 + 2 * (btnW + gap) + btnW / 2, btnY + btnH / 2);
+  }
+
+  tft.fillRect(2 + 3 * (btnW + gap), btnY, btnW, btnH, DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.drawString("WYJSCIE", 2 + 3 * (btnW + gap) + btnW / 2, btnY + btnH / 2);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+// ===== Location screen =====
+
+void wifiTouchUI_drawLocationScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 5);
+
+  if (currentMenuState == MENU_MAIN) {
+    tft.println("WYBIERZ MIASTO");
+  } else {
+    tft.printf("DZIELNICE: %s", mainMenuOptions[selectedCityIndex]);
+  }
+
+  const WeatherLocation* cityList = nullptr;
+  int cityCount = 0;
+
+  if (currentMenuState == MENU_MAIN) {
+    cityCount = 5; 
+  } else if (currentMenuState == MENU_DISTRICTS) {
+    if (selectedCityIndex == 0) {
+      cityList = SZCZECIN_DISTRICTS;
+      cityCount = SZCZECIN_DISTRICTS_COUNT;
+    } else if (selectedCityIndex == 1) {
+      cityList = POZNAN_DISTRICTS;
+      cityCount = POZNAN_DISTRICTS_COUNT;
+    } else if (selectedCityIndex == 2) {
+      cityList = ZLOCIENIEC_AREAS;
+      cityCount = ZLOCIENIEC_AREAS_COUNT;
+    } else if (selectedCityIndex == 3) {
+      cityList = KATOWICE_DISTRICTS;
+      cityCount = KATOWICE_DISTRICTS_COUNT;
+    }
+  }
+
+  WeatherLocation currentLoc = locationManager.getCurrentLocation();
+
+  tft.fillRect(0, 28, tft.width(), 24, BLACK);
+  tft.setTextColor(YELLOW, BLACK);
+  tft.setTextSize(1);
+  tft.setCursor(10, 35);
+  tft.printf("Aktualna: %s", currentLoc.displayName.c_str());
+
+  tft.setTextColor(WHITE);
+  int yPos = 60;
+  const int maxVisibleItems = 5;
+
+  int scrollOffset = 0;
+  if (currentLocationIndex >= maxVisibleItems) {
+    scrollOffset = currentLocationIndex - maxVisibleItems + 1;
+  }
+
+  for (int i = 0; i < min(cityCount, maxVisibleItems); i++) {
+    int itemIndex = i + scrollOffset;
+    if (itemIndex >= cityCount) break;
+
+    bool isSelected = (itemIndex == currentLocationIndex);
+    uint16_t bgColor = isSelected ? BLUE : BLACK;
+
+    tft.fillRect(10, yPos - 2, 300, 22, bgColor);
+    tft.setTextColor(WHITE);
+    tft.setCursor(15, yPos + 2);
+
+    if (currentMenuState == MENU_MAIN) {
+      if (isSelected) tft.print("-> ");
+      else tft.print("  ");
+      tft.printf("%s", mainMenuOptions[itemIndex]);
+    } else if (currentMenuState == MENU_DISTRICTS) {
+      bool isCurrent = (String(cityList[itemIndex].displayName) == String(currentLoc.displayName));
+
+      if (isCurrent) {
+        tft.fillRect(10, yPos - 2, 300, 22, GREEN);
+        tft.print("[x] ");
+      } else if (isSelected) {
+        tft.print("-> ");
+      } else {
+        tft.print("  ");
+      }
+
+      tft.printf("%s", cityList[itemIndex].displayName);
+      tft.setCursor(200, yPos + 2);
+      tft.printf("%.4f,%.4f", cityList[itemIndex].latitude, cityList[itemIndex].longitude);
+    }
+
+    yPos += 25;
+  }
+
+  // Navigation buttons
+  tft.fillRect(10, 210, 50, 25, DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.setCursor(25, 218);
+  tft.print("UP");
+
+  tft.fillRect(70, 210, 50, 25, DARKGRAY);
+  tft.setCursor(80, 218);
+  tft.print("DOWN");
+
+  // Action buttons
+  tft.fillRect(130, 210, 60, 25, GREEN);
+  tft.setCursor(145, 218);
+  tft.print("WYBIERZ");
+
+  tft.fillRect(200, 210, 50, 25, RED);
+  tft.setCursor(213, 218);
+  tft.print("POWROT");
+
+  tft.fillRect(260, 210, 55, 25, ORANGE);
+  tft.setCursor(270, 218);
+  tft.print("ZAPISZ");
+
+  if (cityCount > 5) {
+    tft.setTextColor(DARKGRAY);
+    tft.setTextSize(1);
+    tft.setCursor(10, 185);
+    if (currentMenuState == MENU_MAIN) tft.printf("(5 opcji - uzyj UP/DOWN)");
+    else tft.printf("(%d dzielnic - uzyj UP/DOWN)", cityCount);
+  
+  }
+
+  // Custom coordinates button
+  tft.fillRect(10, 240, 100, 25, PURPLE);
+  tft.setCursor(25, 248);
+  tft.print("CUSTOM GPS");
+}
+
+void wifiTouchUI_handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  if (y >= 60 && y <= 185) {
+    int clickedIndex = (y - 60) / 25;
+
+    int scrollOffset = 0;
+    if (currentLocationIndex >= 5) scrollOffset = currentLocationIndex - 5 + 1;
+
+    int realIndex = clickedIndex + scrollOffset;
+
+    if (currentMenuState == MENU_MAIN) {
+      if (realIndex >= 0 && realIndex < 5) { 
+        currentLocationIndex = realIndex;
+        selectedCityIndex = realIndex;
+
+        if (realIndex == 4) { 
+          return;
+        }
+
+        currentMenuState = MENU_DISTRICTS;
+        currentLocationIndex = 0;
+        wifiTouchUI_drawLocationScreen(tft);
+        return;
+      }
+    } else if (currentMenuState == MENU_DISTRICTS) {
+      int maxItems = 0;
+      if (selectedCityIndex == 0) maxItems = SZCZECIN_DISTRICTS_COUNT;
+      else if (selectedCityIndex == 1) maxItems = POZNAN_DISTRICTS_COUNT;
+      else if (selectedCityIndex == 2) maxItems = ZLOCIENIEC_AREAS_COUNT;
+      else if (selectedCityIndex == 3) maxItems = KATOWICE_DISTRICTS_COUNT;
+
+      if (realIndex >= 0 && realIndex < maxItems) {
+        currentLocationIndex = realIndex;
+        wifiTouchUI_drawLocationScreen(tft);
+        return;
+      }
+    }
+  }
+
+  if (y >= 210 && y <= 235) {
+    if (x >= 10 && x <= 60) {
+      if (currentLocationIndex > 0) {
+        currentLocationIndex--;
+        wifiTouchUI_drawLocationScreen(tft);
+      }
+      return;
+    }
+
+    if (x >= 70 && x <= 120) {
+      int maxItems = 0;
+      if (currentMenuState == MENU_MAIN) maxItems = 5;
+      else if (currentMenuState == MENU_DISTRICTS) {
+        if (selectedCityIndex == 0) maxItems = SZCZECIN_DISTRICTS_COUNT;
+        else if (selectedCityIndex == 1) maxItems = POZNAN_DISTRICTS_COUNT;
+        else if (selectedCityIndex == 2) maxItems = ZLOCIENIEC_AREAS_COUNT;
+        else if (selectedCityIndex == 3) maxItems = KATOWICE_DISTRICTS_COUNT;
+      }
+
+      if (currentLocationIndex < maxItems - 1) {
+        currentLocationIndex++;
+        wifiTouchUI_drawLocationScreen(tft);
+      }
+      return;
+    }
+
+    if (x >= 130 && x <= 190) {
+      if (currentMenuState == MENU_MAIN) {
+        if (currentLocationIndex == 4) {
+          enterCoordinatesMode(tft);
+          return;
+        }
+
+        selectedCityIndex = currentLocationIndex;
+        currentMenuState = MENU_DISTRICTS;
+        currentLocationIndex = 0;
+        wifiTouchUI_drawLocationScreen(tft);
+        return;
+      }
+
+      if (currentMenuState == MENU_DISTRICTS) {
+        const WeatherLocation* cityList = nullptr;
+        if (selectedCityIndex == 0) cityList = SZCZECIN_DISTRICTS;
+        else if (selectedCityIndex == 1) cityList = POZNAN_DISTRICTS;
+        else if (selectedCityIndex == 2) cityList = ZLOCIENIEC_AREAS;
+        else if (selectedCityIndex == 3) cityList = KATOWICE_DISTRICTS;
+
+        if (cityList) {
+          WeatherLocation selectedLocation = cityList[currentLocationIndex];
+          locationManager.setLocation(selectedLocation);
+          isLocationSavePending = true;
+
+          weather.isValid = false;
+          weeklyForecast.isValid = false;
+          forecast.isValid = false;
+
+          tft.fillRect(130, 210, 60, 25, YELLOW);
+          tft.setTextColor(BLACK);
+          tft.setCursor(145, 218);
+          tft.print("SET!");
+          delay(150);
+
+          extern unsigned long lastWeatherCheckGlobal;
+          extern unsigned long lastForecastCheckGlobal;
+          extern unsigned long lastWeeklyUpdate;
+          extern bool weatherErrorModeGlobal;
+          extern bool forecastErrorModeGlobal;
+          extern bool weeklyErrorModeGlobal;
+
+          weatherErrorModeGlobal = true;
+          forecastErrorModeGlobal = true;
+          weeklyErrorModeGlobal = true;
+          lastWeatherCheckGlobal = millis() - 20000;
+          lastForecastCheckGlobal = millis() - 20000;
+          lastWeeklyUpdate = millis() - 15000000;
+
+          extern bool isWeatherRefreshInProgress;
+          extern unsigned long weatherRefreshStartMs;
+          isWeatherRefreshInProgress = true;
+          weatherRefreshStartMs = millis();
+          extern unsigned long weatherRefreshTimeoutMs;
+          weatherRefreshTimeoutMs = 10000UL;
+
+          wifiTouchUI_drawLocationScreen(tft);
+        }
+        return;
+      }
+    }
+
+    if (x >= 200 && x <= 250) {
+      if (currentMenuState == MENU_DISTRICTS) {
+        currentMenuState = MENU_MAIN;
+        currentLocationIndex = selectedCityIndex;
+        wifiTouchUI_drawLocationScreen(tft);
+      } else {
+        currentState = STATE_CONFIG_MODE;
+        drawConfigModeScreen();
+      }
+      return;
+    }
+
+    if (x >= 260 && x <= 315) {
+      tft.fillRect(260, 210, 55, 25, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setCursor(270, 218);
+      tft.print("ZAPISANO");
+      delay(100);
+      currentState = STATE_CONFIG_MODE;
+      drawConfigModeScreen();
+      return;
+    }
+  }
+
+  if (y >= 240 && y <= 265 && x >= 10 && x <= 110) {
+    tft.fillRect(10, 240, 100, 25, YELLOW);
+    tft.setTextColor(BLACK);
+    tft.setCursor(25, 248);
+    tft.print("OPENING");
+    delay(100);
+    enterCoordinatesMode(tft);
+  }
+}
+
+// ===== Coordinates screen =====
+
+void wifiTouchUI_drawCoordinatesScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(10, 5);
+  tft.println("WLASNE WSPOLRZEDNE");
+
+  tft.setTextColor(YELLOW);
+  tft.setTextSize(1);
+  tft.setCursor(10, 35);
+  tft.println("Wpisz wspolrzedne GPS (dok. 4 miejsca po przecinku):");
+
+  WeatherLocation currentLoc = locationManager.getCurrentLocation();
+  tft.setTextColor(GRAY);
+  tft.setCursor(10, 50);
+  tft.printf("Current: %.4f, %.4f", currentLoc.latitude, currentLoc.longitude);
+
+  uint16_t latColor = editingLatitude ? CYAN : WHITE;
+  tft.setTextColor(latColor);
+  tft.setTextSize(1);
+  tft.setCursor(10, 80);
+  tft.print("Szer. geogr. (N/S): ");
+
+  tft.fillRect(130, 75, 100, 20, editingLatitude ? BLUE : DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.setCursor(135, 80);
+  tft.print(customLatitude);
+
+  if (editingLatitude && (millis() / 500) % 2) {
+    int cursorX = 135 + coordinatesCursorPos * 6;
+    tft.drawLine(cursorX, 95, cursorX + 5, 95, WHITE);
+  }
+
+  uint16_t lonColor = !editingLatitude ? CYAN : WHITE;
+  tft.setTextColor(lonColor);
+  tft.setCursor(10, 110);
+  tft.print("Dlug. geogr. (E/W): ");
+
+  tft.fillRect(130, 105, 100, 20, !editingLatitude ? BLUE : DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.setCursor(135, 110);
+  tft.print(customLongitude);
+
+  if (!editingLatitude && (millis() / 500) % 2) {
+    int cursorX = 135 + coordinatesCursorPos * 6;
+    tft.drawLine(cursorX, 125, cursorX + 5, 125, WHITE);
+  }
+
+  tft.fillRect(250, 80, 60, 45, PURPLE);
+  tft.setTextColor(WHITE);
+  tft.setCursor(255, 95);
+  tft.print(editingLatitude ? "DO DLG" : "DO SZR");
+
+  int keyW = 28;
+  int keyH = 25;
+  int gap = 4;
+  int startX = 5;
+
+  int row1[3] = {1, 2, 3};
+  for (int i = 0; i < 3; i++) {
+    int x = startX + i * (keyW + gap);
+    int y = 140;
+    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
+    tft.setTextColor(WHITE);
+    tft.setCursor(x + 10, y + 8);
+    tft.print(row1[i]);
+  }
+
+  int row2[4] = {4, 5, 6, 0};
+  for (int i = 0; i < 4; i++) {
+    int x = startX + i * (keyW + gap);
+    int y = 170;
+    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
+    tft.setTextColor(WHITE);
+    tft.setCursor(x + 10, y + 8);
+    tft.print(row2[i]);
+  }
+
+  int row3[3] = {7, 8, 9};
+  for (int i = 0; i < 3; i++) {
+    int x = startX + i * (keyW + gap);
+    int y = 200;
+    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
+    tft.setTextColor(WHITE);
+    tft.setCursor(x + 10, y + 8);
+    tft.print(row3[i]);
+  }
+
+  int dotX = startX + 3 * (keyW + gap);
+  tft.fillRect(dotX, 200, keyW, keyH, DARKGRAY);
+  tft.setTextColor(WHITE);
+  tft.setCursor(dotX + 10, 208);
+  tft.print(".");
+
+  int minusX = startX + 4 * (keyW + gap);
+  tft.fillRect(minusX, 200, keyW, keyH, DARKGRAY);
+  tft.setCursor(minusX + 10, 208);
+  tft.print("-");
+
+  int funcX = 175;
+  int funcW = 65;
+  int backX = 245;
+  int backW = 70;
+
+  tft.fillRect(backX, 140, backW, 25, RED);
+  tft.setTextColor(WHITE);
+  tft.setCursor(backX + 10, 148);
+  tft.print("WYCZYSC");
+
+  tft.fillRect(funcX, 170, funcW, 25, GRAY);
+  tft.setCursor(funcX + 10, 178);
+  tft.print("WYJSCIE");
+
+  tft.fillRect(backX, 170, backW, 25, ORANGE);
+  tft.setCursor(backX + 15, 178);
+  tft.print("COFNIJ");
+
+  tft.fillRect(funcX, 200, funcW, 25, YELLOW);
+  tft.setTextColor(BLACK);
+  tft.setCursor(funcX + 20, 208);
+  tft.print("TEST");
+
+  tft.fillRect(backX, 200, backW, 25, GREEN);
+  tft.setTextColor(WHITE);
+  tft.setCursor(backX + 20, 208);
+  tft.print("USTAW");
+
+  tft.setTextColor(GREEN);
+  tft.setTextSize(1);
+  tft.setCursor(10, 230);
+  tft.print("Format np. 53.4242");
+}
+
+void wifiTouchUI_handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  if (y >= 75 && y <= 95 && x >= 130 && x <= 230) {
+    editingLatitude = true;
+    coordinatesCursorPos = customLatitude.length();
+    wifiTouchUI_drawCoordinatesScreen(tft);
+    return;
+  }
+
+  if (y >= 105 && y <= 125 && x >= 130 && x <= 230) {
+    editingLatitude = false;
+    coordinatesCursorPos = customLongitude.length();
+    wifiTouchUI_drawCoordinatesScreen(tft);
+    return;
+  }
+
+  if (y >= 80 && y <= 125 && x >= 250 && x <= 310) {
+    editingLatitude = !editingLatitude;
+    String& currentField = editingLatitude ? customLatitude : customLongitude;
+    coordinatesCursorPos = currentField.length();
+    wifiTouchUI_drawCoordinatesScreen(tft);
+    return;
+  }
+
+  String& currentField = editingLatitude ? customLatitude : customLongitude;
+
+  int keyW = 28;
+  int gap = 4;
+  int startX = 5;
+
+  auto getCol = [&](int tx) -> int {
+    if (tx < startX) return -1;
+    return (tx - startX) / (keyW + gap);
+  };
+
+  if (y >= 140 && y <= 165) {
+    int col = getCol(x);
+    if (col >= 0 && col <= 2 && x <= startX + col * (keyW + gap) + keyW) {
+      currentField += String(col + 1);
+      coordinatesCursorPos = currentField.length();
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+    if (x >= 245 && x <= 315) {
+      currentField = "";
+      coordinatesCursorPos = 0;
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+  } else if (y >= 170 && y <= 195) {
+    int col = getCol(x);
+    if (col >= 0 && col <= 3 && x <= startX + col * (keyW + gap) + keyW) {
+      if (col == 3) currentField += "0";
+      else currentField += String(col + 4);
+      coordinatesCursorPos = currentField.length();
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+    if (x >= 175 && x <= 240) {
+      tft.fillRect(175, 170, 65, 25, YELLOW);
+      delay(200);
+      currentState = STATE_SELECT_LOCATION;
+      wifiTouchUI_drawLocationScreen(tft);
+      return;
+    }
+    if (x >= 245 && x <= 315) {
+      tft.fillRect(245, 170, 70, 25, YELLOW);
+      delay(200);
+      currentState = STATE_SELECT_LOCATION;
+      wifiTouchUI_drawLocationScreen(tft);
+      return;
+    }
+  } else if (y >= 200 && y <= 225) {
+    int col = getCol(x);
+    if (col >= 0 && col <= 2 && x <= startX + col * (keyW + gap) + keyW) {
+      currentField += String(col + 7);
+      coordinatesCursorPos = currentField.length();
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+    if (x >= startX + 3 * (keyW + gap) && x <= startX + 3 * (keyW + gap) + keyW) {
+      currentField += ".";
+      coordinatesCursorPos = currentField.length();
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+    if (x >= startX + 4 * (keyW + gap) && x <= startX + 4 * (keyW + gap) + keyW) {
+      currentField += "-";
+      coordinatesCursorPos = currentField.length();
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+
+    if (x >= 175 && x <= 240) {
+      tft.fillRect(175, 200, 65, 25, YELLOW);
+      delay(200);
+      wifiTouchUI_drawCoordinatesScreen(tft);
+      return;
+    }
+    if (x >= 245 && x <= 315) {
+      tft.fillRect(245, 200, 70, 25, YELLOW);
+      delay(200);
+
+      double lat = customLatitude.toDouble();
+      double lon = customLongitude.toDouble();
+
+      WeatherLocation customLoc;
+      const char latHem = (lat >= 0.0) ? 'N' : 'S';
+      const char lonHem = (lon >= 0.0) ? 'E' : 'W';
+      const double latAbs = fabs(lat);
+      const double lonAbs = fabs(lon);
+      customLoc.displayName = String("GPS ") + String(latAbs, 4) + latHem + ", " + String(lonAbs, 4) + lonHem;
+      customLoc.latitude = lat;
+      customLoc.longitude = lon;
+
+      locationManager.setLocation(customLoc);
+      isLocationSavePending = true;
+
+      weather.isValid = false;
+      weeklyForecast.isValid = false;
+      forecast.isValid = false;
+
+      extern unsigned long lastWeatherCheckGlobal;
+      extern unsigned long lastForecastCheckGlobal;
+      extern unsigned long lastWeeklyUpdate;
+      extern bool weatherErrorModeGlobal;
+      extern bool forecastErrorModeGlobal;
+      extern bool weeklyErrorModeGlobal;
+
+      weatherErrorModeGlobal = true;
+      forecastErrorModeGlobal = true;
+      weeklyErrorModeGlobal = true;
+      lastWeatherCheckGlobal = millis() - 20000;
+      lastForecastCheckGlobal = millis() - 20000;
+      lastWeeklyUpdate = millis() - 15000000;
+
+      extern bool isWeatherRefreshInProgress;
+      extern unsigned long weatherRefreshStartMs;
+      isWeatherRefreshInProgress = true;
+      weatherRefreshStartMs = millis();
+      extern unsigned long weatherRefreshTimeoutMs;
+      weatherRefreshTimeoutMs = 10000UL;
+
+      currentState = STATE_SELECT_LOCATION;
+      wifiTouchUI_drawLocationScreen(tft);
+      return;
+    }
+  }
+}
+
+void wifiTouchUI_updateConfigModeCountdown(TFT_eSPI& tft, int remainingSeconds) {
+  tft.fillRect(240, 222, 72, 12, DARKGRAY);
+  tft.setTextColor(YELLOW, DARKGRAY);
+  tft.setTextSize(1);
+  tft.setCursor(242, 224);
+  tft.printf("Exit:%d", remainingSeconds);
+}
+
+void wifiTouchUI_drawLongPressProgress(TFT_eSPI& tft, int progressPercent) {
+  tft.fillRect(10, 10, 300, 20, BLACK);
+  tft.drawRect(10, 10, 300, 20, WHITE);
+  if (progressPercent > 0) tft.fillRect(12, 12, (progressPercent * 296) / 100, 16, YELLOW);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(1);
+  tft.setTextDatum(TL_DATUM);
+  tft.drawString("Trzymaj...", 130, 35);
+}
+
+// ===== Touch handlers =====
+
+void wifiTouchUI_handleKeyboardTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  (void)tft;
+  int keyWidth = 25;
+  int keyHeight = 28;
+  int startY = 85;
+
+  if (y >= 50 && y <= 75 && x >= 240 && x <= 315) {
+    showPassword = !showPassword;
+    tft.fillRect(240, 50, 75, 25, YELLOW);
+    tft.setTextColor(BLACK);
+    tft.setCursor(255, 58);
+    tft.print("TOGGLE");
+    delay(200);
+    drawPasswordScreen();
+    return;
+  }
+
+  if (y >= startY && y <= startY + 4 * (keyHeight + 1)) {
+    int row = (y - startY) / (keyHeight + 1);
+    int col = (x - 2) / (keyWidth + 1);
+
+    if (row >= 0 && row < 4 && col >= 0 && col < 12) {
+      String keys[4][12];
+
+      if (specialMode) {
+        String specialKeys[4][12] = {
+          {"!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+"},
+          {"{", "}", "|", "\\", ":", "\"", "<", ">", "?", "~", "`", "="},
+          {"[", "]", ";", "'", ",", ".", "/", "-", "€", "£", "¥", "§"},
+          {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "±", "×"}
+        };
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 12; j++) keys[i][j] = specialKeys[i][j];
+      } else {
+        String normalKeys[4][12] = {
+          {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", "#"},
+          {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "!", "?"},
+          {"a", "s", "d", "f", "g", "h", "j", "k", "l", ".", "_", "-"},
+          {"z", "x", "c", "v", "b", "n", "m", ",", ";", ":", "&", "*"}
+        };
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 12; j++) keys[i][j] = normalKeys[i][j];
+      }
+
+      String key = keys[row][col];
+      if (key != "") {
+        if (!specialMode && capsLock && key.length() == 1 && key[0] >= 'a' && key[0] <= 'z') {
+          key.toUpperCase();
+        }
+        enteredPassword += key;
+        drawPasswordScreen();
+      }
+    }
+    return;
+  }
+
+  if (y >= startY + 4 * (keyHeight + 1) && y <= startY + 5 * (keyHeight + 1)) {
+    if (x >= 2 && x <= 37) {
+      if (specialMode) specialMode = false;
+      else capsLock = !capsLock;
+      drawPasswordScreen();
+      return;
+    }
+
+    if (x >= 40 && x <= 75) {
+      specialMode = !specialMode;
+      drawPasswordScreen();
+      return;
+    }
+
+    if (x >= 80 && x <= 140) {
+      enteredPassword += " ";
+      drawPasswordScreen();
+      return;
+    }
+
+    if (x >= 145 && x <= 180) {
+      if (enteredPassword.length() > 0) {
+        enteredPassword.remove(enteredPassword.length() - 1);
+        drawPasswordScreen();
+      }
+      return;
+    }
+
+    if (x >= 185 && x <= 235) {
+      connectToWiFi();
+      return;
+    }
+
+    if (x >= 240 && x <= 315) {
+      currentState = STATE_SCAN_NETWORKS;
+      scanNetworks();
+      drawNetworkList(tft);
+      return;
+    }
+  }
+}
+
+void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft) {
+  if (currentState == STATE_SCAN_NETWORKS) {
+    tft.fillCircle(x, y, 5, YELLOW);
+    delay(50);
+
+    // --- PRAWE PRZYCISKI W MENU SKANOWANIA ---
+    if (x >= 240 && x <= 315) {
+      // 1. GÓRA (UP)
+      if (y >= 10 && y <= 45) {
+        if (networkScrollOffset > 0) {
+          networkScrollOffset--;
+          wifiTouchUI_drawNetworkList(tft);
+        }
+        return;
+      }
+      // 2. OFFLINE
+      if (y >= 60 && y <= 95) {
+        tft.fillRect(240, 60, 75, 30, YELLOW);
+        tft.setTextColor(BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("OK!", 240 + 75/2, 60 + 15);
+        tft.setTextDatum(TL_DATUM);
+        delay(500);
+
+        isOfflineMode = true;
+        saveOfflineModePref(true);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+
+        currentState = STATE_CONNECTED;
+        tft.fillScreen(BLACK);
+        wifiLostDetected = false;
+
+        clearAndShowMessage(tft, "Podlacz jednorazowo WiFi do synchro. czasu");
+        delay(2000);
+
+        extern ScreenManager& getScreenManager();
+        getScreenManager().setCurrentScreen(SCREEN_LOCAL_SENSORS);
+        getScreenManager().resetScreenTimer();
+        forceScreenRefresh(tft);
+        return;
+      }
+      // 3. ODSWIEZ
+      if (y >= 110 && y <= 145) {
+        tft.fillRect(240, 110, 75, 30, GREEN);
+        tft.setTextColor(WHITE);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("SCANNING", 240 + 75/2, 110 + 15);
+        tft.setTextDatum(TL_DATUM);
+        delay(500);
+
+        selectedNetworkIndex = -1;
+        networkScrollOffset = 0; // Reset scrolla po odświeżeniu
+        scanNetworks();
+
+        if (networkCount > 0) {
+          drawNetworkList(tft);
+        } else {
+          drawStatusMessage(tft, "Brak sieci - Sprobuj ponownie");
+          delay(2000);
+          scanNetworks();
+          drawNetworkList(tft);
+        }
+        return;
+      }
+      // 4. DÓŁ (DOWN)
+      if (y >= 160 && y <= 195) {
+        if (networkScrollOffset + 6 < networkCount) {
+          networkScrollOffset++;
+          wifiTouchUI_drawNetworkList(tft);
+        }
+        return;
+      }
+    }
+
+    // --- KLIKNIĘCIE W SIEĆ ---
+    if (x < 240 && y >= 25 && y <= 210) {
+      int displayIndex = (y - 30) / 30;
+
+      if (displayIndex >= 0 && displayIndex < 6) {
+        int realIndex = displayIndex + networkScrollOffset;
+        
+        if (realIndex < networkCount) {
+          selectedNetworkIndex = realIndex;
+          currentSSID = networkNames[realIndex];
+
+          tft.fillRect(0, 30 + displayIndex * 30 - 2, 240, 30, GREEN);
+          delay(300);
+
+          if (networkSecure[realIndex]) {
+            currentState = STATE_ENTER_PASSWORD;
+            enteredPassword = "";
+            drawPasswordScreen();
+          } else {
+            connectToWiFi();
+          }
+        }
+      }
+    }
+    return;
+  }
+
+  if (currentState == STATE_ENTER_PASSWORD) {
+    wifiTouchUI_handleKeyboardTouch(x, y, tft);
+    return;
+  }
+
+  if (currentState == STATE_CONNECTED) {
+    if (y >= 280 && y <= 310) {
+      WiFi.disconnect();
+      currentState = STATE_SCAN_NETWORKS;
+      scanNetworks();
+      drawNetworkList(tft);
+    }
+    return;
+  }
+
+  if (currentState == STATE_FAILED) {
+    currentState = STATE_SCAN_NETWORKS;
+    drawNetworkList(tft);
+    return;
+  }
+
+  if (currentState == STATE_SELECT_LOCATION) {
+    wifiTouchUI_handleLocationTouch(x, y, tft);
+    return;
+  }
+
+  if (currentState == STATE_ENTER_COORDINATES) {
+    wifiTouchUI_handleCoordinatesTouch(x, y, tft);
+    return;
+  }
+
+  if (currentState == STATE_CONFIG_MODE) {
+
+    // KLIKANIE W GÓRNY PASEK MENU (Y: 4 do 34)
+    if (y >= 4 && y <= 34) {
+      
+      // 1. Kalibracja
+      if (x >= 110 && x < 215) {
+        tft.fillRect(110, 4, 100, 30, YELLOW);
+        tft.setTextColor(BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("START...", 110 + 100 / 2, 19);
+        tft.setTextDatum(TL_DATUM);
+        delay(250);
+
+        runTouchCalibrationFromMenu(tft);
+        drawConfigModeScreen();
+        return;
+      }
+
+      // 2. Aktualizacja OTA z GitHuba
+      if (x >= 215 && x <= 315) {
+        tft.fillRect(215, 4, 100, 30, YELLOW);
+        tft.setTextColor(BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("START...", 215 + 100 / 2, 19);
+        tft.setTextDatum(TL_DATUM);
+        delay(250);
+
+        tft.fillScreen(BLACK);
+        tft.setTextColor(WHITE);
+        tft.setTextSize(2);
+        tft.setTextDatum(MC_DATUM);
+
+        if (isOfflineMode) {
+            tft.drawString("Wylacz tryb OFFLINE!", 160, 120);
+            delay(2500);
+            drawConfigModeScreen();
+            return;
+        }
+
+        tft.drawString("Laczenie z WiFi...", 160, 100);
+        tft.setTextSize(1);
+
+        Preferences p;
+        p.begin("wifi", true);
+        String savedSSID = p.getString("ssid", "");
+        String savedPass = p.getString("password", "");
+        p.end();
+
+        if (savedSSID.length() == 0) {
+            tft.drawString("Najpierw polacz sie", 160, 140);
+            tft.drawString("z domowa siecia!", 160, 160);
+            delay(2500);
+            drawConfigModeScreen();
+            return;
+        }
+
+        tft.drawString(savedSSID, 160, 130);
+        WiFi.begin(savedSSID.c_str(), savedPass.c_str());
+
+        int wait = 0;
+        while (WiFi.status() != WL_CONNECTED && wait < 30) {
+            delay(500);
+            yield();
+            wait++;
+        }
+
+        if (WiFi.status() == WL_CONNECTED) {
+            GithubUpdateManager updateMgr;
+            updateMgr.checkForUpdate(true); // Argument "true" włącza graficzny interfejs aktualizacji!
+        } else {
+            tft.fillScreen(BLACK);
+            tft.setTextColor(RED);
+            tft.setTextSize(2);
+            tft.drawString("Blad polaczenia", 160, 100);
+            tft.drawString("z WiFi!", 160, 140);
+            delay(2500);
+        }
+
+        // Powrót do menu skanowania po odrzuceniu lub zakończeniu
+        WiFi.disconnect();
+        scanNetworks();
+        drawConfigModeScreen();
+        return;
+      }
+    }
+
+    if (x >= 220 && x <= 315 && y >= 4 && y <= 34) {
+      tft.fillRect(220, 4, 95, 30, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setTextDatum(MC_DATUM);
+      tft.drawString("START...", 220 + 95 / 2, 19);
+      tft.setTextDatum(TL_DATUM);
+      delay(250);
+
+      runTouchCalibrationFromMenu(tft);
+      drawConfigModeScreen();
+      return;
+    }
+
+    // STRZAŁKI W TRYBIE KONFIGURACJI
+    if (x >= 270 && x <= 320) {
+      if (y >= 45 && y <= 90) { // UP
+        if (configNetworkScrollOffset > 0) {
+          configNetworkScrollOffset--;
+          drawConfigModeScreen();
+        }
+        return;
+      }
+      if (y >= 100 && y <= 150) { // DOWN
+        if (configNetworkScrollOffset + 5 < networkCount) {
+          configNetworkScrollOffset++;
+          drawConfigModeScreen();
+        }
+        return;
+      }
+    }
+
+    // KLIKANIE SIECI (ograniczone X by nie wejść na przyciski przewijania)
+    if (x < 270 && y >= 35 && y <= 160) {
+      int displayIndex = (y - 35) / 25;
+      
+      if (displayIndex >= 0 && displayIndex < 5) {
+        int realIndex = displayIndex + configNetworkScrollOffset;
+        
+        if (realIndex < networkCount) {
+          selectedNetworkIndex = realIndex;
+          currentSSID = networkNames[realIndex];
+
+          tft.fillRect(0, 35 + displayIndex * 25, 270, 25, GREEN);
+          delay(300);
+
+          if (networkSecure[realIndex]) {
+            currentState = STATE_ENTER_PASSWORD;
+            enteredPassword = "";
+            drawPasswordScreen();
+          } else {
+            connectToWiFi();
+          }
+        }
+      }
+      return;
+    }
+
+    if (y >= 190 && y <= 240) {
+      int btnW = 75;
+      int gap = 3;
+
+      if (x >= 2 && x <= 2 + btnW) {
+        tft.fillRect(2, 190, btnW, 45, YELLOW);
+        tft.setTextColor(BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("SCAN...", 2 + btnW / 2, 190 + 22);
+        tft.setTextDatum(TL_DATUM);
+        delay(300);
+
+        selectedNetworkIndex = -1;
+        configNetworkScrollOffset = 0; // Reset scrolla po skanowaniu
+        scanNetworks();
+        drawConfigModeScreen();
+        return;
+      }
+
+      if (x >= 2 + btnW + gap && x <= 2 + 2 * btnW + gap) {
+        tft.fillRect(2 + btnW + gap, 190, btnW, 45, YELLOW);
+        delay(300);
+        enterLocationSelectionMode(tft);
+        return;
+      }
+
+      if (x >= 2 + 2 * (btnW + gap) && x <= 2 + 3 * btnW + 2 * gap) {
+        if (isOfflineMode) {
+          tft.fillRect(2 + 2 * (btnW + gap), 190, btnW, 45, GREEN);
+          tft.setTextColor(BLACK);
+          tft.setTextDatum(MC_DATUM);
+          tft.drawString("WIFI ON", 2 + 2 * (btnW + gap) + btnW / 2, 190 + 22);
+          delay(200);
+
+          isOfflineMode = false;
+          saveOfflineModePref(false);
+          WiFi.mode(WIFI_STA);
+
+          Preferences p;
+          p.begin("wifi", false);
+          String savedSSID = p.getString("ssid", "");
+          String savedPass = p.getString("password", "");
+          p.end();
+
+          if (savedSSID.length() > 0) {
+            tft.fillScreen(BLACK);
+            tft.setTextColor(WHITE);
+            tft.setTextSize(2);
+            tft.setTextDatum(MC_DATUM);
+            tft.drawString("Wznawianie WiFi...", tft.width() / 2, tft.height() / 2 - 20);
+            tft.setTextSize(1);
+            tft.drawString(savedSSID, tft.width() / 2, tft.height() / 2 + 10);
+
+            WiFi.begin(savedSSID.c_str(), savedPass.c_str());
+
+            int wait = 0;
+            while (WiFi.status() != WL_CONNECTED && wait < 30) {
+              delay(500);
+              yield(); // ZMIANA: Karmimy psa w trakcie czekania!
+              wait++;
+            }
+
+            if (WiFi.status() == WL_CONNECTED) {
+              onWiFiConnectedTasks();
+              currentState = STATE_CONNECTED;
+              tft.fillScreen(COLOR_BACKGROUND);
+              wifiLostDetected = false;
+
+              extern ScreenManager& getScreenManager();
+              getScreenManager().resetScreenTimer();
+              getScreenManager().forceScreenRefresh(tft);
+              return;
+            }
+
+            currentState = STATE_SCAN_NETWORKS;
+            scanNetworks();
+            drawNetworkList(tft);
+
+            tft.fillRect(10, 210, 300, 25, RED);
+            tft.setTextColor(WHITE);
+            tft.setCursor(20, 220);
+            tft.print("Blad polaczenia - wybierz siec");
+            return;
+          }
+
+          currentState = STATE_SCAN_NETWORKS;
+          scanNetworks();
+          drawNetworkList(tft);
+          return;
+        }
+
+        tft.fillRect(2 + 2 * (btnW + gap), 190, btnW, 45, ORANGE);
+        tft.setTextColor(BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("OFF..", 2 + 2 * (btnW + gap) + btnW / 2, 190 + 22);
+        delay(500);
+
+        isOfflineMode = true;
+        saveOfflineModePref(true);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+
+        currentState = STATE_CONNECTED;
+        tft.fillScreen(BLACK);
+        wifiLostDetected = false;
+
+        extern ScreenManager& getScreenManager();
+        getScreenManager().resetScreenTimer();
+        getScreenManager().setCurrentScreen(SCREEN_LOCAL_SENSORS);
+        forceScreenRefresh(tft);
+        return;
+      }
+
+      if (x >= 2 + 3 * (btnW + gap)) {
+        tft.fillRect(2 + 3 * (btnW + gap), 190, btnW, 45, YELLOW);
+        delay(100);
+
+        Preferences p;
+        p.begin("wifi", false);
+        String savedSSID = p.getString("ssid", "");
+        String savedPass = p.getString("password", "");
+        p.end();
+
+        if (savedSSID.length() > 0) {
+          tft.fillScreen(BLACK);
+          tft.setTextColor(WHITE);
+          tft.setTextSize(2);
+          tft.setTextDatum(MC_DATUM);
+          tft.drawString("Wznawianie...", tft.width() / 2, tft.height() / 2 - 20);
+          tft.setTextSize(1);
+          tft.drawString(savedSSID, tft.width() / 2, tft.height() / 2 + 10);
+
+          WiFi.begin(savedSSID.c_str(), savedPass.c_str());
+
+          int wait = 0;
+          // ZMIANA: Wydłużamy czas oczekiwania z 4 (wait < 8) do 15 sekund (wait < 30)
+          while (WiFi.status() != WL_CONNECTED && wait < 30) {
+            delay(500);
+            yield(); // ZMIANA: Karmimy psa w trakcie czekania!
+            wait++;
+          }
+        }
+
+        currentState = STATE_CONNECTED;
+        tft.fillScreen(BLACK);
+
+        if (WiFi.status() == WL_CONNECTED) {
+          wifiLostDetected = false;
+          wifiLostTime = 0;
+          reconnectAttemptInProgress = false;
+          backgroundReconnectActive = false;
+
+          extern bool isWeatherRefreshInProgress;
+          extern unsigned long weatherRefreshStartMs;
+          extern unsigned long weatherRefreshTimeoutMs;
+          isWeatherRefreshInProgress = true;
+          weatherRefreshStartMs = millis();
+          weatherRefreshTimeoutMs = 5000UL;
+
+          extern ScreenManager& getScreenManager();
+          getScreenManager().resetScreenTimer();
+          getScreenManager().forceScreenRefresh(tft);
+        } else {
+          wifiLostDetected = true;
+          wifiLostTime = millis();
+          lastReconnectAttempt = millis();
+          wifiWasConnected = true;
+        }
+        return;
+      }
+    }
+  }
+}
+
+==================== FILE: src/main.cpp ====================
+#include <Arduino.h>
+#include <WiFi.h>
+#include <time.h>
+#include <SPI.h>
+#include <TFT_eSPI.h>
+#include <esp_sleep.h>
+#include <Preferences.h>
+#include <sys/time.h> 
+#include "wifi/offline_mode_pref.h"
+#include "managers/SystemManager.h"
+#include "managers/GithubUpdateManager.h"
+
+// --- KONFIGURACJA ---
+#include "config/secrets.h"
+#include "config/hardware_config.h"
+#include "config/display_config.h"
+#include "config/timing_config.h"
+#include "config/location_config.h"
+
+// --- DANE I API ---
+#include "weather/weather_data.h"
+#include "weather/weather_api.h"
+#include "weather/forecast_data.h"
+#include "weather/forecast_api.h"
+#include "weather/open_meteo_api.h"
+
+// --- WYŚWIETLANIE ---
+#include "display/current_weather_display.h"
+#include "display/forecast_display.h"
+#include "display/time_display.h"
+#include "managers/ScreenManager.h"
+#include "display/screen_manager.h"
+#include "display/github_image.h"
+#include "display/sensors_display.h" 
+#include "display/display_pressure.h" 
+
+// --- SENSORY ---
+#include "sensors/motion_sensor.h"
+
+// --- WIFI TOUCH INTERFACE ---
+#include "wifi/wifi_touch_interface.h"
+
+#ifdef USE_SHT31
+  #include "sensors/sht31_sensor.h"
+#else
+  #include "sensors/dht22_sensor.h"
+#endif
+
+// === FLAGA BLOKADY WiFi PODCZAS POBIERANIA OBRAZKA ===
+bool isImageDownloadInProgress = false;
+
+// === FLAGA TRYBU OFFLINE (BEZ WIFI) ===
+bool isOfflineMode = false;
+
+// === RTC CACHE DLA SZYBKIEGO WYBUDZANIA ===
+struct RTC_Weather {
+    float temperature;
+    float feelsLike;
+    float pressure;
+    int humidity;
+    float windSpeed;
+    int windDeg;
+    int cloudiness; 
+    long timezone; 
+    long sunrise; // <-- PRZYWRÓCONO: Wschód słońca w pamięci RTC!
+    long sunset;  // <-- PRZYWRÓCONO: Zachód słońca w pamięci RTC!
+    char description[32];
+    char icon[8];
+};
+
+struct RTC_ForecastItem {
+    char time[8];
+    float temperature;
+    float windSpeed;
+    char icon[8];
+    char description[32];
+    int precipitationChance;
+};
+
+struct RTC_DailyForecast {
+    char dayName[8];
+    float tempMin;
+    float tempMax;
+    float windMin;
+    float windMax;
+    char icon[8];
+    int precipitationChance;
+};
+
+RTC_DATA_ATTR RTC_Weather rtcWeather;
+RTC_DATA_ATTR RTC_ForecastItem rtcForecastItems[5];
+RTC_DATA_ATTR int rtcForecastCount = 0;
+RTC_DATA_ATTR RTC_DailyForecast rtcWeeklyDays[5];
+RTC_DATA_ATTR int rtcWeeklyCount = 0;
+// ZMIANA: Przechowujemy obie linie historyczne ciśnienia w pamięci RTC
+RTC_DATA_ATTR float rtcMeteoPressureMsl[12];
+RTC_DATA_ATTR float rtcMeteoPressureSurface[12];
+RTC_DATA_ATTR bool rtcMeteoValid = false;
+RTC_DATA_ATTR bool rtcHasValidWeather = false;
+RTC_DATA_ATTR time_t rtcLastWeatherFetchTime = 0;
+
+bool useCachedWeather = false; // ZMIANA: Powrót do bezpiecznej flagi cache
+
+void saveWeatherToRTC();
+void restoreWeatherFromRTC();
+
+extern void checkWiFiConnection();
+extern void handleWiFiLoss();
+extern void handleBackgroundReconnect();
+extern bool isWiFiLost();
+void onWiFiConnectedTasks();
+void checkAndShowGreeting(TFT_eSPI& tft);
+
+// --- GLOBALNE OBIEKTY ---
+TFT_eSPI tft = TFT_eSPI();
+SystemManager sysManager;
+RTC_DATA_ATTR int lastGreetingDay = -1;
+
+// --- GLOBALNE FLAGI ERROR MODE ---
+bool weatherErrorModeGlobal = false;
+bool forecastErrorModeGlobal = false;
+bool weeklyErrorModeGlobal = false;
+
+bool isWeatherRefreshInProgress = false;
+unsigned long weatherRefreshStartMs = 0;
+unsigned long weatherRefreshTimeoutMs = 10000UL;
+
+bool isNtpSyncPending = false;      
+bool isLocationSavePending = false; 
+
+// --- GLOBALNE TIMERY ---
+unsigned long lastWeatherCheckGlobal = 0;
+unsigned long lastForecastCheckGlobal = 0;
+unsigned long lastWeeklyUpdate = 0; 
+
+uint16_t activeTouchCalibration[5] = {0, 0, 0, 0, 0};
+
+void setup() {
+  isOfflineMode = loadOfflineModePref();
+  Serial.begin(115200);
+  delay(DELAY_STABILIZATION); 
+  
+  // === FIX NA CIEMNY EKRAN BEZ NTP ===
+  // Ustawiamy domyślny czas startowy procesora na 12:00 w południe.
+  // Dzięki temu, zanim stacja pobierze prawdziwy czas z internetu,
+  // SystemManager będzie "myślał", że jest środek dnia i włączy 100% jasności ekranu!
+  struct timeval tv;
+  tv.tv_sec = 43200; // 12 godzin * 3600 sekund
+  settimeofday(&tv, NULL);
+  // ===================================
+
+  // === FIX: ODCZYT TRYBU CIŚNIENIA NA STARCIE ===
+  {
+      Preferences prefsSettings;
+      prefsSettings.begin("settings", true); // true = tylko odczyt
+      showPressureAtSeaLevel = prefsSettings.getBool("msl_mode", true);
+      prefsSettings.end();
+      Serial.printf("📊 [INIT] Tryb cisnienia: %s\n", showPressureAtSeaLevel ? "MSL" : "GRUNT");
+  }
+  // ==============================================
+
+  // ============================================================
+  // 1. LOGIKA KALIBRACJI (OTA SAFE) - Z DEBUGOWANIEM
+  // ============================================================
+  {
+      Serial.println("\n--- DEBUG START: KALIBRACJA ---");
+      Preferences prefs;
+      bool success = prefs.begin("touch_cal", false); 
+      
+      if (!success) {
+          Serial.println("❌ BŁĄD KRYTYCZNY: Nie udało się otworzyć pamięci Preferences!");
+      }
+
+      bool hasKey = prefs.isKey("cal_done");
+      Serial.print("❓ Czy klucz 'cal_done' istnieje w pamieci? -> ");
+      Serial.println(hasKey ? "TAK" : "NIE");
+
+      if (hasKey) {
+          Serial.println("📥 ŚCIEŻKA A: Wczytywanie kalibracji z pamięci (NVS)...");
+          
+          activeTouchCalibration[0] = prefs.getUShort("c0", 0);
+          activeTouchCalibration[1] = prefs.getUShort("c1", 0);
+          activeTouchCalibration[2] = prefs.getUShort("c2", 0);
+          activeTouchCalibration[3] = prefs.getUShort("c3", 0);
+          activeTouchCalibration[4] = prefs.getUShort("c4", 0);
+          
+          Serial.print("📊 Odczytane wartości: ");
+          Serial.printf("[%d, %d, %d, %d, %d]\n", 
+              activeTouchCalibration[0], activeTouchCalibration[1], 
+              activeTouchCalibration[2], activeTouchCalibration[3], 
+              activeTouchCalibration[4]);
+              
+          if (activeTouchCalibration[0] == 0 && activeTouchCalibration[1] == 0) {
+             Serial.println("⚠️ UWAGA: Wartości wynoszą 0! Coś poszło nie tak z zapisem wcześniej.");
+          }
+      } 
+      else {
+          Serial.println("⚙️ ŚCIEŻKA B: Brak danych w pamięci. Pobieranie z secrets.h...");
+          
+          const uint16_t* factoryCal = getFactoryCalibrationFromSecrets();
+
+          if (factoryCal != nullptr) {
+              Serial.println("✅ Znaleziono dane w secrets.h - Zapisuję do pamięci...");
+              for (int i = 0; i < 5; i++) {
+                  activeTouchCalibration[i] = factoryCal[i];
+                  String key = "c" + String(i);
+                  size_t saved = prefs.putUShort(key.c_str(), activeTouchCalibration[i]);
+                  if (saved == 0) Serial.println("❌ Błąd zapisu klucza: " + key);
+              }
+              
+              prefs.putBool("cal_done", true); 
+              Serial.println("💾 Kalibracja zapisana. Po restarcie powinna być w Ścieżce A.");
+          } else {
+              Serial.println("❌ BŁĄD: getFactoryCalibrationFromSecrets zwrócił NULL!");
+          }
+      }
+      prefs.end();
+      Serial.println("--- DEBUG END: KALIBRACJA ---\n");
+  }
+  // ============================================================
+
+  sysManager.init(); 
+  sysManager.setBrightness(0);
+
+  esp_sleep_wakeup_cause_t wakeup_reason = esp_sleep_get_wakeup_cause();
+  
+  Serial.println("=== ESP32 Weather Station ===");
+  
+  // === QUICK RTC WAKE CHECK ===
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT0 && !isOfflineMode) {
+      time_t now;
+      time(&now);
+      struct tm timeinfo;
+      getLocalTime(&timeinfo, 0);
+      bool hasValidTime = (timeinfo.tm_year > (2023 - 1900));
+
+      if (hasValidTime && rtcHasValidWeather && (now - rtcLastWeatherFetchTime) < 1800) {
+          useCachedWeather = true; // ZMIANA: Bezpieczna flaga, która pozwala uruchomić WiFi, ale omija API!
+          Serial.println("⚡ [RTC CACHE] Znalazłem świeżą pogodę w RTC RAM (<30 min) i poprawny czas.");
+          Serial.println("⚡ [RTC CACHE] Pomijam API pogodowe, ale włączam WiFi dla obrazków NASA i ciągłości połączenia.");
+      }
+  }
+
+  switch(wakeup_reason) {
+    case ESP_SLEEP_WAKEUP_EXT0:
+      Serial.println("🔥 WAKE UP: PIR Motion Detected!");
+      break;
+
+    case ESP_SLEEP_WAKEUP_TIMER:
+      Serial.println("⏰ WAKE UP: NOCNA AKTUALIZACJA (03:00)");
+
+      if (isOfflineMode) {
+        Serial.println("[OFFLINE] Skipping nightly GitHub update (offline mode)");
+        esp_sleep_enable_ext0_wakeup((gpio_num_t)PIR_PIN, 1);
+        esp_deep_sleep_start();
+      }
+
+      // === JITTER ===
+      {
+         int jitterSeconds = random(0, FIRMWARE_UPDATE_JITTER + 1);
+         Serial.printf("🎲 Jitter: Czekam %d sekund przed sprawdzeniem aktualizacji...\n", jitterSeconds);
+         for(int i=0; i<jitterSeconds; i++) {
+             delay(1000); 
+             sysManager.loop(); 
+         }
+      }
+      
+      {
+          Preferences prefs;
+          prefs.begin("wifi", true);
+          String ssid = prefs.getString("ssid", WIFI_SSID); 
+          String pass = prefs.getString("password", WIFI_PASSWORD);
+          prefs.end();
+
+          Serial.print("Connecting to WiFi for update: ");
+          Serial.println(ssid);
+          
+          WiFi.begin(ssid.c_str(), pass.c_str());
+          
+          int retries = 0;
+          while (WiFi.status() != WL_CONNECTED && retries < 40) {
+              delay(500);
+              yield();
+              Serial.print(".");
+              retries++;
+              sysManager.loop(); 
+          }
+          
+          if (WiFi.status() == WL_CONNECTED) {
+              Serial.println("\n✅ WiFi Connected. Checking GitHub...");
+              GithubUpdateManager updateMgr;
+              updateMgr.checkForUpdate(); 
+          } else {
+              Serial.println("\n❌ WiFi Failed. Update skipped.");
+          }
+      }
+      
+      Serial.println("💤 Wracam spać do rana...");
+      Serial.flush();
+      esp_sleep_enable_ext0_wakeup((gpio_num_t)PIR_PIN, 1); 
+      esp_deep_sleep_start(); 
+      break;
+
+    case ESP_SLEEP_WAKEUP_UNDEFINED:
+    default:
+      Serial.println("🚀 COLD START: Power On/Reset");
+      break;
+  }
+
+  tft.init();
+  tft.setRotation(1);
+  
+  // Aplikacja kalibracji (z globalnej zmiennej)
+  const uint16_t* cal = getTouchCalibration();
+  if (cal) {
+      tft.setTouch(const_cast<uint16_t*>(cal));
+      Serial.println("✅ Touch calibration applied.");
+  }
+  else {
+      Serial.println("⚠️ No touch calibration found");
+  }
+
+  tft.fillScreen(COLOR_BACKGROUND);
+
+  sysManager.restoreCorrectBrightness();
+
+  tft.setTextColor(COLOR_TIME, COLOR_BACKGROUND);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(FONT_SIZE_LARGE);
+
+  tft.drawString("WEATHER STATION", tft.width() / 2, tft.height() / 2 - 20);
+  
+  if (!isOfflineMode) { // ZMIANA: Zawsze łączymy się z siecią (jeśli nie jesteśmy w trybie offline)
+      tft.drawString("Laczenie WiFi...", tft.width() / 2, tft.height() / 2 + 20);
+      
+      // --- AUTO-CONNECT ---
+      Preferences prefs;
+      prefs.begin("wifi", true); 
+      String savedSSID = prefs.getString("ssid", "");
+      String savedPassword = prefs.getString("password", "");
+      prefs.end();
+      
+      String connectSSID = (savedSSID.length() > 0) ? savedSSID : WIFI_SSID;
+      String connectPassword = (savedSSID.length() > 0) ? savedPassword : WIFI_PASSWORD;
+
+      if (savedSSID.length() > 0) Serial.println("AUTO-CONNECT to saved WiFi: " + connectSSID);
+      else Serial.println("Using default WiFi from secrets.h: " + connectSSID);
+
+      WiFi.begin(connectSSID.c_str(), connectPassword.c_str());
+      int attempts = 0;
+      
+      while (WiFi.status() != WL_CONNECTED && attempts < 30) { 
+        delay(500);
+        yield();
+        Serial.print(".");
+        attempts++;
+      }
+      
+      if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("\nWiFi connected!");
+        Serial.print("IP: ");
+        Serial.println(WiFi.localIP());
+
+        Serial.println("Configuring time from NTP server...");
+        // ZMIANA: Google jako główny serwer, następnie pool.ntp.org, na końcu własny
+        configTzTime(TIMEZONE_INFO, "time.google.com", "pool.ntp.org", NTP_SERVER);
+
+        Serial.print("Waiting for time synchronization...");
+        struct tm timeinfo;
+        int retry = 0;
+        const int retry_count = 5; 
+
+        while (!getLocalTime(&timeinfo, 5000) || timeinfo.tm_year < (2023 - 1900)) {
+            Serial.print(".");
+            delay(1000);
+            retry++;
+            if (retry > retry_count) {
+                Serial.println("\nFailed to synchronize time!");
+                break; 
+            }
+        }
+
+        if (retry <= retry_count) {
+          Serial.println("\nTime synchronized successfully!");
+        }
+      } else {
+        Serial.println("\nWiFi failed - funkcje API niedostępne");
+        tft.fillScreen(COLOR_BACKGROUND);
+        tft.setTextColor(TFT_WHITE, COLOR_BACKGROUND);
+        tft.setTextSize(2);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString("Brak polaczenia WiFi", tft.width() / 2, tft.height() / 2 - 20);
+        tft.setTextSize(1);
+        tft.drawString("Sprawdz ustawienia sieci", tft.width() / 2, tft.height() / 2 + 10);
+        delay(3000);
+      }
+  }
+  
+  tft.fillScreen(COLOR_BACKGROUND); 
+
+  if (isOfflineMode) {
+    extern ScreenManager& getScreenManager();
+    getScreenManager().setCurrentScreen(SCREEN_LOCAL_SENSORS);
+    getScreenManager().resetScreenTimer();
+  }
+  
+  initMotionSensor();
+
+  // TYLKO SHT31 / DHT (Bez BME280)
+  #ifdef USE_SHT31
+    initSHT31(); 
+  #else
+    initDHT22(); 
+  #endif
+
+  locationManager.loadLocationFromPreferences();
+
+  if (!isOfflineMode) { // ZMIANA: Zawsze uruchamiamy interfejs dotykowy (chyba że to tryb offline)
+    initWiFiTouchInterface();
+  } else {
+    Serial.println("[OFFLINE] Boot: skipping WiFi touch interface init");
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    exitWiFiConfigMode();
+  }
+
+  initNASAImageSystem();
+  
+  if (WiFi.status() == WL_CONNECTED && !isOfflineMode) {
+      struct tm timeinfo;
+      if (!getLocalTime(&timeinfo, 10) || timeinfo.tm_year < (2023 - 1900)) {
+          Serial.println("\nAwaryjna synchronizacja czasu NTP...");
+          // ZMIANA: Google jako główny serwer
+          configTzTime(TIMEZONE_INFO, "time.google.com", "pool.ntp.org", NTP_SERVER);
+          int retry = 0;
+          while (!getLocalTime(&timeinfo, 500) || timeinfo.tm_year < (2023 - 1900)) {
+              Serial.print(".");
+              delay(500);
+              yield(); 
+              retry++;
+              if (retry > 10) break; 
+          }
+          if (retry <= 10) {
+              Serial.println("\nTime synchronized successfully (Emergency)!");
+          } else {
+              Serial.println("\nEmergency time sync failed!");
+          }
+      }
+  }
+
+  if (WiFi.status() == WL_CONNECTED && !useCachedWeather) {
+    Serial.println("Pobieranie danych pogodowych...");
+    
+    tft.fillScreen(COLOR_BACKGROUND); // <--- TUTAJ PRZYWRÓCONA POPRAWKA! CZYŚCI EKRAN PO "LACZENIE WIFI..."
+    
+    tft.setTextColor(TFT_YELLOW, COLOR_BACKGROUND);
+    tft.setTextSize(2);
+    tft.drawString("LADOWANIE", tft.width() / 2, tft.height() / 2 - 20);
+    tft.setTextSize(1);
+    tft.drawString("Pobieranie pogody...", tft.width() / 2, tft.height() / 2 + 10);
+    
+    getWeather();
+    delay(150);
+    fetchOpenMeteoPressure();
+    delay(150);
+
+    // ZMIANA: Sprawdzamy OBIE funkcje, zanim uznamy, że jest błąd
+    if (!weather.isValid || !isOpenMeteoDataValid()) {
+      weatherErrorModeGlobal = true;
+      lastWeatherCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
+      Serial.println("Weather/Pressure error mode AKTYWNY");
+    }
+    
+    tft.drawString("Pobieranie prognozy...", tft.width() / 2, tft.height() / 2 + 10);
+    getForecast();
+    delay(150);
+
+    if (isOpenMeteoDataValid()) {
+        const float* meteoData = getOpenMeteoPressureHistory();
+        weather.pressure = meteoData[11];
+    }
+    
+    generateWeeklyForecast();
+    
+    if (!forecast.isValid) {
+      forecastErrorModeGlobal = true;
+      lastForecastCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
+      Serial.println("Forecast error mode AKTYWNY");
+    }
+    
+    if (weather.isValid && forecast.isValid) {
+      Serial.println("Dane załadowane - uruchamiam ekrany");
+      saveWeatherToRTC(); // Zapisanie świeżej paczki do RTC
+    }
+  } else if (useCachedWeather || rtcHasValidWeather) {
+      Serial.println("⚡ Odtwarzam dane z pamięci RTC...");
+      restoreWeatherFromRTC();
+  }
+  
+  getScreenManager().resetScreenTimer();
+  Serial.println("📱 Timer ekranu zresetowany - 10s do następnego przełączenia");
+  
+  checkAndShowGreeting(tft);
+
+  sysManager.restoreCorrectBrightness(); // Aktualizacja jasności z poprawnym czasem
+
+  Serial.println("=== STACJA POGODOWA GOTOWA ===");
+}
+
+
+void loop() {
+  sysManager.loop(); 
+
+  updateDisplayPowerState(tft, isWiFiConfigActive());
+
+  #ifdef USE_SHT31
+    updateSHT31(); 
+  #else
+    updateDHT22();
+  #endif
+
+  if (getDisplayState() == DISPLAY_SLEEPING) {
+    delay(50); 
+    return;
+  }
+
+  if (isWiFiConfigActive()) {
+    handleWiFiTouchLoop(tft);
+    return; 
+  }
+
+  if (isNtpSyncPending && !isOfflineMode) {
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo, 10) && timeinfo.tm_year > (2023 - 1900)) {
+        Serial.println("\nTime synchronized successfully! (from loop)");
+        isNtpSyncPending = false; 
+    }
+  }
+
+  if (isLocationSavePending) {
+    Serial.println("LOOP: Zapisywanie lokalizacji...");
+    locationManager.saveLocationToPreferences();
+    isLocationSavePending = false; 
+  }
+
+  if (isWeatherRefreshInProgress) {
+    const bool timedOut = (millis() - weatherRefreshStartMs) > weatherRefreshTimeoutMs;
+    const bool haveForecast = forecast.isValid && forecast.count > 0;
+    const bool haveWeekly = weeklyForecast.isValid && weeklyForecast.count > 0;
+    if (timedOut || haveForecast || haveWeekly) {
+      isWeatherRefreshInProgress = false;
+    }
+  }
+
+  // ZMIANA: Zawsze sprawdzamy zrywanie WiFi (zapewnia to, że auto-reconnect zadziała zawsze!)
+  if (!isOfflineMode) {
+      static unsigned long lastWiFiSystemCheck = 0;
+      if (millis() - lastWiFiSystemCheck > WIFI_STATUS_CHECK_INTERVAL) { 
+        lastWiFiSystemCheck = millis();
+        checkWiFiConnection();
+        handleWiFiLoss();
+        handleBackgroundReconnect();
+      }
+  }
+  
+  if (checkWiFiLongPress(tft)) {
+    Serial.println("🌐 LONG PRESS - Entering WiFi config!");
+    enterWiFiConfigMode(tft);
+    return;
+  }
+  
+  if (Serial.available()) {
+    char command = Serial.read();
+    
+    if (WiFi.status() == WL_CONNECTED) {
+        if (command == 'f' || command == 'F') getForecast();
+        else if (command == 'w' || command == 'W') getWeather();
+        else if (command == 'x' || command == 'X') generateWeeklyForecast();
+        else if (command == 'r' || command == 'R') {
+        Serial.println("🔄 Zdalny restart stacji...");
+        delay(500);
+        ESP.restart();
+        }
+        else if (command == 'u' || command == 'U') {
+            if (isOfflineMode) {
+              Serial.println("[OFFLINE] Skipping GitHub update test (offline mode)");
+            } else {
+              Serial.println("🧪 TEST: Wymuszam sprawdzenie aktualizacji z GitHuba...");
+              GithubUpdateManager updateMgr;
+              updateMgr.checkForUpdate(); 
+              Serial.println("🏁 Koniec testu aktualizacji.");
+            }
+        }
+    } else {
+        if (strchr("fwxuFWXU", command)) {
+            Serial.println("❌ Ignoruję komendę: Brak połączenia WiFi (lub Tryb Offline)");
+        }
+    }
+  }
+
+  if (!isWiFiLost() || isOfflineMode) { // ZMIANA: Poprawka sprawdzania na ekranach
+    updateScreenManager();
+  }
+
+  if (!isOfflineMode) {
+      unsigned long weeklyInterval = weeklyErrorModeGlobal ? WEEKLY_UPDATE_ERROR : WEEKLY_UPDATE_INTERVAL;
+      if (millis() - lastWeeklyUpdate >= weeklyInterval) {
+        lastWeeklyUpdate = millis();
+        if (WiFi.status() == WL_CONNECTED) {
+          if (generateWeeklyForecast()) weeklyErrorModeGlobal = false;
+          else weeklyErrorModeGlobal = true;
+        }
+      }
+
+      unsigned long weatherInterval = weatherErrorModeGlobal ? WEATHER_UPDATE_ERROR : WEATHER_UPDATE_NORMAL;
+      if (millis() - lastWeatherCheckGlobal >= weatherInterval) {
+        if (WiFi.status() == WL_CONNECTED) {
+          getWeather();
+          fetchOpenMeteoPressure();
+          
+          // ZMIANA: Wyłącz tryb awaryjny TYLKO wtedy, gdy obie funkcje zwróciły sukces
+          if (weather.isValid && isOpenMeteoDataValid()) {
+            weatherErrorModeGlobal = false;
+          } else {
+            weatherErrorModeGlobal = true;
+          }
+        }
+        lastWeatherCheckGlobal = millis();
+      }
+
+      unsigned long forecastInterval = forecastErrorModeGlobal ? WEATHER_UPDATE_ERROR : 1800000; 
+      if (millis() - lastForecastCheckGlobal >= forecastInterval) {
+        if (WiFi.status() == WL_CONNECTED) {
+          getForecast();
+          if (forecast.isValid) forecastErrorModeGlobal = false;
+          else forecastErrorModeGlobal = true;
+        }
+        lastForecastCheckGlobal = millis();
+      }
+  } 
+
+  // --- ODŚWIEŻANIE ZAWARTOŚCI EKRANU ---
+  static ScreenType previousScreen = SCREEN_IMAGE;
+  static unsigned long lastDisplayUpdate = 0;
+  
+  if (!isWiFiLost() || isOfflineMode) {
+    ScreenType currentScreen = getScreenManager().getCurrentScreen();
+    
+    if (currentScreen != previousScreen) {
+      switchToNextScreen(tft);
+      previousScreen = currentScreen;
+      lastDisplayUpdate = millis();
+    }
+    else if (millis() - lastDisplayUpdate > DISPLAY_UPDATE_INTERVAL) {
+    
+      // 1. Ekran Pogody (Tylko czas)
+      if (currentScreen == SCREEN_CURRENT_WEATHER && !isWiFiConfigActive()) {
+         displayTime(tft);
+      }
+      // 2. Ekran Sensorów (SHT31/DHT22)
+      else if (currentScreen == SCREEN_LOCAL_SENSORS) {
+          displayLocalSensors(tft, true); // true = tylko odśwież liczby (bez migania)
+      }
+
+      lastDisplayUpdate = millis();
+    }
+  } 
+
+  delay(50); 
+}
+
+void onWiFiConnectedTasks() {
+    isWeatherRefreshInProgress = true;
+    weatherRefreshStartMs = millis();
+    weatherRefreshTimeoutMs = 10000UL;
+
+    Serial.println("onWiFiConnectedTasks: WiFi connected. Triggering NON-BLOCKING NTP sync...");
+    // ZMIANA: Google jako główny serwer dla reconnectów
+    configTzTime(TIMEZONE_INFO, "time.google.com", "pool.ntp.org", NTP_SERVER);
+    isNtpSyncPending = true; 
+    
+    Serial.println("Forcing immediate API fetch...");
+    weatherErrorModeGlobal = true;
+    forecastErrorModeGlobal = true;
+    weeklyErrorModeGlobal = true;
+    
+    lastWeatherCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
+    lastForecastCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
+    lastWeeklyUpdate = millis() - WEEKLY_UPDATE_INTERVAL; 
+}
+
+void checkAndShowGreeting(TFT_eSPI& tft) {
+    extern bool isOfflineMode;
+    if (isOfflineMode) return; // W trybie offline nie znamy czasu, ignorujemy
+
+    struct tm timeinfo;
+    // Sprawdzamy, czy czas jest zsynchronizowany (rok > 2023)
+    if (getLocalTime(&timeinfo, 0) && timeinfo.tm_year > (2023 - 1900)) {
+        
+        // Jeśli jest między 5:00 a 11:00 rano
+        if (timeinfo.tm_hour >= 5 && timeinfo.tm_hour < 24) {
+            
+            // Jeśli dzisiaj się jeszcze nie witaliśmy (tm_yday to dzień roku 0-365)
+            if (lastGreetingDay != timeinfo.tm_yday) {
+                lastGreetingDay = timeinfo.tm_yday; // Zapisz, że powitanie zaliczone
+                
+                Serial.println("☀️ Wyświetlam powitanie: Dzien dobry!");
+                tft.fillScreen(TFT_BLACK);
+                tft.setTextColor(TFT_WHITE, TFT_BLACK);
+                tft.setTextDatum(MC_DATUM);
+                tft.setTextSize(3);
+                tft.drawString("Dzien dobry!", tft.width() / 2, tft.height() / 2);
+                
+                delay(3000); // Wyświetlaj przez 3 sekundy
+                
+                // Wymuś odświeżenie całego ekranu, żeby powrócić do normalnego interfejsu
+                extern void forceScreenRefresh(TFT_eSPI& tft);
+                forceScreenRefresh(tft);
+            }
+        }
+    }
+}
+
+// =========================================================================
+// FUNKCJE OBSŁUGI PAMIĘCI RTC RAM
+// =========================================================================
+void saveWeatherToRTC() {
+    if (!weather.isValid) return;
+
+    rtcWeather.temperature = weather.temperature;
+    rtcWeather.feelsLike = weather.feelsLike;
+    rtcWeather.pressure = weather.pressure;
+    rtcWeather.humidity = weather.humidity;
+    rtcWeather.windSpeed = weather.windSpeed;
+    rtcWeather.windDeg = weather.windDeg;
+    rtcWeather.cloudiness = weather.cloudiness; 
+    rtcWeather.timezone = weather.timezone; 
+    rtcWeather.sunrise = weather.sunrise; 
+    rtcWeather.sunset = weather.sunset;   
+    strncpy(rtcWeather.description, weather.description.c_str(), 31);
+    rtcWeather.description[31] = '\0';
+    strncpy(rtcWeather.icon, weather.icon.c_str(), 7);
+    rtcWeather.icon[7] = '\0';
+
+    rtcForecastCount = forecast.count;
+    for (int i = 0; i < forecast.count && i < 5; i++) {
+        strncpy(rtcForecastItems[i].time, forecast.items[i].time.c_str(), 7);
+        rtcForecastItems[i].time[7] = '\0';
+        rtcForecastItems[i].temperature = forecast.items[i].temperature;
+        rtcForecastItems[i].windSpeed = forecast.items[i].windSpeed;
+        strncpy(rtcForecastItems[i].icon, forecast.items[i].icon.c_str(), 7);
+        rtcForecastItems[i].icon[7] = '\0';
+        strncpy(rtcForecastItems[i].description, forecast.items[i].description.c_str(), 31);
+        rtcForecastItems[i].description[31] = '\0';
+        rtcForecastItems[i].precipitationChance = forecast.items[i].precipitationChance;
+    }
+
+    rtcWeeklyCount = weeklyForecast.count;
+    for (int i = 0; i < weeklyForecast.count && i < 5; i++) {
+        strncpy(rtcWeeklyDays[i].dayName, weeklyForecast.days[i].dayName.c_str(), 7);
+        rtcWeeklyDays[i].dayName[7] = '\0';
+        rtcWeeklyDays[i].tempMin = weeklyForecast.days[i].tempMin;
+        rtcWeeklyDays[i].tempMax = weeklyForecast.days[i].tempMax;
+        rtcWeeklyDays[i].windMin = weeklyForecast.days[i].windMin;
+        rtcWeeklyDays[i].windMax = weeklyForecast.days[i].windMax;
+        strncpy(rtcWeeklyDays[i].icon, weeklyForecast.days[i].icon.c_str(), 7);
+        rtcWeeklyDays[i].icon[7] = '\0';
+        rtcWeeklyDays[i].precipitationChance = weeklyForecast.days[i].precipitationChance;
+    }
+
+    rtcMeteoValid = isOpenMeteoDataValid();
+    if (rtcMeteoValid) {
+        const float* mslHistory = getOpenMeteoPressureMslHistory();
+        const float* surfHistory = getOpenMeteoPressureSurfaceHistory();
+        for (int i = 0; i < 12; i++) {
+            rtcMeteoPressureMsl[i] = mslHistory[i];
+            rtcMeteoPressureSurface[i] = surfHistory[i];
+        }
+    }
+
+    time(&rtcLastWeatherFetchTime);
+    rtcHasValidWeather = true;
+
+    Serial.println("💾 [RTC Cache] Zapisano paczkę pogody do RTC RAM!");
+}
+
+void restoreWeatherFromRTC() {
+    weather.temperature = rtcWeather.temperature;
+    weather.feelsLike = rtcWeather.feelsLike;
+    weather.pressure = rtcWeather.pressure;
+    weather.humidity = rtcWeather.humidity;
+    weather.windSpeed = rtcWeather.windSpeed;
+    weather.windDeg = rtcWeather.windDeg;
+    weather.cloudiness = rtcWeather.cloudiness; 
+    weather.timezone = rtcWeather.timezone; 
+    weather.sunrise = rtcWeather.sunrise; 
+    weather.sunset = rtcWeather.sunset;   
+    weather.description = String(rtcWeather.description);
+    weather.icon = String(rtcWeather.icon);
+    weather.isValid = true;
+
+    forecast.count = rtcForecastCount;
+    for (int i = 0; i < rtcForecastCount && i < 5; i++) {
+        forecast.items[i].time = String(rtcForecastItems[i].time);
+        forecast.items[i].temperature = rtcForecastItems[i].temperature;
+        forecast.items[i].windSpeed = rtcForecastItems[i].windSpeed;
+        forecast.items[i].icon = String(rtcForecastItems[i].icon);
+        forecast.items[i].description = String(rtcForecastItems[i].description);
+        forecast.items[i].precipitationChance = rtcForecastItems[i].precipitationChance;
+    }
+    forecast.isValid = true;
+
+    weeklyForecast.count = rtcWeeklyCount;
+    for (int i = 0; i < rtcWeeklyCount && i < 5; i++) {
+        weeklyForecast.days[i].dayName = String(rtcWeeklyDays[i].dayName);
+        weeklyForecast.days[i].tempMin = rtcWeeklyDays[i].tempMin;
+        weeklyForecast.days[i].tempMax = rtcWeeklyDays[i].tempMax;
+        weeklyForecast.days[i].windMin = rtcWeeklyDays[i].windMin;
+        weeklyForecast.days[i].windMax = rtcWeeklyDays[i].windMax;
+        weeklyForecast.days[i].icon = String(rtcWeeklyDays[i].icon);
+        weeklyForecast.days[i].precipitationChance = rtcWeeklyDays[i].precipitationChance;
+    }
+    weeklyForecast.isValid = true;
+
+    if (rtcMeteoValid) {
+        extern void setOpenMeteoPressureHistory(const float* mslData, const float* surfData);
+        setOpenMeteoPressureHistory(rtcMeteoPressureMsl, rtcMeteoPressureSurface);
+        
+        // === FIX: AKTUALIZACJA CIŚNIENIA GŁÓWNEGO PO WYBUDZENIU ===
+        weather.pressure = showPressureAtSeaLevel ? rtcMeteoPressureMsl[11] : rtcMeteoPressureSurface[11];
+    }
+
+    Serial.println("♻️ [RTC Cache] Pomyślnie odtworzono pogodę na ekranie!");
+}

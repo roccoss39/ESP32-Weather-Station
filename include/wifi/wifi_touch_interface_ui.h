@@ -24,3 +24,9 @@ void wifiTouchUI_handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft);
 // Wizualne funkcje pomocnicze wywoływane z pętli logiki
 void wifiTouchUI_updateConfigModeCountdown(TFT_eSPI& tft, int remainingSeconds);
 void wifiTouchUI_drawLongPressProgress(TFT_eSPI& tft, int progressPercent);
+
+void wifiTouchUI_drawSettingsMenuScreen(TFT_eSPI& tft);
+void wifiTouchUI_handleSettingsMenuTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+
+void wifiTouchUI_drawBrightnessScreen(TFT_eSPI& tft);
+void wifiTouchUI_handleBrightnessTouch(int16_t x, int16_t y, TFT_eSPI& tft);

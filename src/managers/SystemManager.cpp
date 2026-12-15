@@ -1,16 +1,59 @@
 #include "managers/SystemManager.h"
 #include "timing_config.h"
 #include "weather/weather_data.h"
+#include <Preferences.h>
 
 extern bool isImageDownloadInProgress; 
 extern bool isWiFiConfigActive(); 
 
+static uint8_t clampManualBrightness(uint8_t val) {
+    if (val < 15) return 15; // Bezpieczne minimum (~6% PWM), aby ekran był zawsze widoczny
+    return val;
+}
+
 SystemManager::SystemManager() {
     lastCheckTime = 0;
     currentBrightness = 255; 
+    manualBrightnessEnabled = false;
+    manualBrightnessValue = 200;
+}
+
+void SystemManager::loadBrightnessSettings() {
+    Preferences prefs;
+    prefs.begin("settings", true);
+    manualBrightnessEnabled = prefs.getBool("man_br_en", false);
+    manualBrightnessValue = clampManualBrightness(prefs.getUChar("man_br_val", 200));
+    prefs.end();
+
+    Serial.printf("💡 [BRIGHTNESS] NVS loaded: mode=%s, val=%u\n",
+                  manualBrightnessEnabled ? "MANUAL" : "AUTO",
+                  manualBrightnessValue);
+}
+
+void SystemManager::saveBrightnessSettings(bool manualEnabled, uint8_t manualValue) {
+    manualBrightnessEnabled = manualEnabled;
+    manualBrightnessValue = clampManualBrightness(manualValue);
+
+    Preferences prefs;
+    prefs.begin("settings", false);
+    prefs.putBool("man_br_en", manualBrightnessEnabled);
+    prefs.putUChar("man_br_val", manualBrightnessValue);
+    prefs.end();
+
+    Serial.printf("💾 [BRIGHTNESS] NVS saved: mode=%s, val=%u\n",
+                  manualBrightnessEnabled ? "MANUAL" : "AUTO",
+                  manualBrightnessValue);
+    restoreCorrectBrightness();
+}
+
+void SystemManager::setManualBrightnessPreview(bool manualEnabled, uint8_t manualValue) {
+    manualBrightnessEnabled = manualEnabled;
+    manualBrightnessValue = clampManualBrightness(manualValue);
+    restoreCorrectBrightness();
 }
 
 void SystemManager::init() {
+    loadBrightnessSettings();
     // 1. Konfiguracja PWM dla ekranu
     ledcSetup(BACKLIGHT_PWM_CHANNEL, BACKLIGHT_PWM_FREQ, BACKLIGHT_PWM_RES);
     ledcAttachPin(TFT_BL, BACKLIGHT_PWM_CHANNEL);
@@ -82,6 +125,11 @@ void SystemManager::restoreCorrectBrightness() {
     uint8_t targetBrightness = BRIGHTNESS_DAY; // Domyślnie dzień
     unsigned long currentUnixTime = time(nullptr); // Pobierz aktualny czas w formacie UNIX
 
+    if (manualBrightnessEnabled) {
+        setBrightness(clampManualBrightness(manualBrightnessValue));
+        return;
+    }
+    
     // 1. GŁÓWNA LOGIKA: Oparta na Słońcu (jeśli mamy dane z internetu)
     if (weather.isValid && weather.sunrise > 0 && weather.sunset > 0) {
         
