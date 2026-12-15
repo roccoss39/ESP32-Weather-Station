@@ -2,11 +2,27 @@
 #include "display_utils.h"
 
 void clearAndShowMessage(TFT_eSPI& tft, String message, uint16_t color, uint8_t size) {
-    tft.fillScreen(TFT_BLACK);
+    tft.fillScreen(TFT_BLACK); 
     tft.setTextColor(color, TFT_BLACK);
     tft.setTextSize(size);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString(message, tft.width() / 2, tft.height() / 2);
+
+    // Sprawdzamy, czy w tekście jest znak nowej linii '\n'
+    int newlinePos = message.indexOf('\n');
+    
+    if (newlinePos > 0) {
+        // Mamy nową linię! Rozbijamy na dwa stringi
+        String line1 = message.substring(0, newlinePos);
+        String line2 = message.substring(newlinePos + 1);
+        
+        // Rysujemy obie linie (jedną wyżej, drugą niżej)
+        int yOffset = size * 8; // Odstęp uzależniony od wielkości czcionki
+        tft.drawString(line1, tft.width() / 2, tft.height() / 2 - yOffset);
+        tft.drawString(line2, tft.width() / 2, tft.height() / 2 + yOffset);
+    } else {
+        // Zwykły tekst jednowierszowy
+        tft.drawString(message, tft.width() / 2, tft.height() / 2);
+    }
 }
 
 void drawLoadingSpinner(TFT_eSPI& tft, const String& message) {

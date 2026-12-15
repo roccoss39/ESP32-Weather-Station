@@ -5,7 +5,7 @@
 #include <TFT_eSPI.h>
 #include <esp_sleep.h>
 #include <Preferences.h>
-#include <sys/time.h> // <-- DODANE dla funkcji settimeofday
+#include <sys/time.h> 
 #include "wifi/offline_mode_pref.h"
 #include "managers/SystemManager.h"
 #include "managers/GithubUpdateManager.h"
@@ -461,13 +461,15 @@ void setup() {
     
     getWeather();
     delay(150);
-    if (!weather.isValid) {
-      weatherErrorModeGlobal = true;
-      lastWeatherCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
-      Serial.println("Weather error mode AKTYWNY");
-    }
     fetchOpenMeteoPressure();
     delay(150);
+
+    // ZMIANA: Sprawdzamy OBIE funkcje, zanim uznamy, że jest błąd
+    if (!weather.isValid || !isOpenMeteoDataValid()) {
+      weatherErrorModeGlobal = true;
+      lastWeatherCheckGlobal = millis() - WEATHER_FORCE_REFRESH;
+      Serial.println("Weather/Pressure error mode AKTYWNY");
+    }
     
     tft.drawString("Pobieranie prognozy...", tft.width() / 2, tft.height() / 2 + 10);
     getForecast();
@@ -615,7 +617,9 @@ void loop() {
         if (WiFi.status() == WL_CONNECTED) {
           getWeather();
           fetchOpenMeteoPressure();
-          if (weather.isValid) {
+          
+          // ZMIANA: Wyłącz tryb awaryjny TYLKO wtedy, gdy obie funkcje zwróciły sukces
+          if (weather.isValid && isOpenMeteoDataValid()) {
             weatherErrorModeGlobal = false;
           } else {
             weatherErrorModeGlobal = true;
