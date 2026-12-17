@@ -49,6 +49,9 @@ void fetchOpenMeteoPressure() {
     }
 
     WeatherLocation currentLoc = locationManager.getCurrentLocation();
+    // Krótka pauza po poprzednim połączeniu do api.open-meteo.com (Main Weather)
+    delay(200);
+    yield();
     WiFiClient client; 
     HTTPClient http;
     
@@ -59,12 +62,22 @@ void fetchOpenMeteoPressure() {
     
     Serial.printf("🌐 [Open-Meteo] Pobieranie historii ciśnienia i chmur dla: %s\n", currentLoc.displayName.c_str());
 
-    http.begin(client, url); 
-    http.setTimeout(4000); 
-    yield(); 
+    if (!http.begin(client, url)) {
+        Serial.println("❌ [Open-Meteo] http.begin() nie powiodlo sie.");
+        return;
+    }
 
+    http.useHTTP10(true);          // Wyłącza chunked encoding (stabilniejsze na ESP32)
+    http.setReuse(false);          // Nie utrzymuj połączenia Keep-Alive
+    http.setConnectTimeout(6000);  // 6 s na zestawienie połączenia TCP
+    http.setTimeout(9000);         // 9 s na odpowiedź (zamiast 4 s)
+    http.addHeader("Connection", "close");
+    yield();
+
+    unsigned long tStart = millis();
     int httpCode = http.GET();
-    yield(); 
+    unsigned long elapsed = millis() - tStart;
+    yield();
 
     if (httpCode == HTTP_CODE_OK) {
         String payload = http.getString(); 
@@ -176,8 +189,10 @@ void fetchOpenMeteoPressure() {
             }
         }
     } else {
-        Serial.printf("❌ [Open-Meteo] Błąd sieci HTTP: %d. Zachowuję stary wykres w pamięci RAM.\n", httpCode);
+        Serial.printf("❌ [Open-Meteo] Błąd sieci HTTP: %d (czas: %lu ms). Zachowuję stary wykres w pamięci RAM.\n",
+                      httpCode, elapsed);
     }
     
     http.end();
+    client.stop();
 }

@@ -543,14 +543,25 @@ void loop() {
     Serial.println("LOOP: Zapisywanie lokalizacji...");
     locationManager.saveLocationToPreferences();
     isLocationSavePending = false; 
-  }
+        }
 
+        
   if (isWeatherRefreshInProgress) {
-    const bool timedOut = (millis() - weatherRefreshStartMs) > weatherRefreshTimeoutMs;
+    const bool timedOut = (millis() - weatherRefreshStartMs) >= weatherRefreshTimeoutMs;
+    const bool haveWeather = weather.isValid;
     const bool haveForecast = forecast.isValid && forecast.count > 0;
     const bool haveWeekly = weeklyForecast.isValid && weeklyForecast.count > 0;
-    if (timedOut || haveForecast || haveWeekly) {
+
+    if (timedOut || (haveWeather && haveForecast && haveWeekly)) {
       isWeatherRefreshInProgress = false;
+
+      if (!isWiFiConfigActive() && getDisplayState() != DISPLAY_SLEEPING) {
+        ScreenType activeScreen = getScreenManager().getCurrentScreen();
+        if (activeScreen != SCREEN_LOCAL_SENSORS && activeScreen != SCREEN_IMAGE) {
+          getScreenManager().resetScreenTimer();
+          getScreenManager().forceScreenRefresh(tft);
+        }
+      }
     }
   }
 

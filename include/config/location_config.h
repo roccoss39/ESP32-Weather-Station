@@ -6,6 +6,10 @@
 #define MAX_CUSTOM_CITIES    15
 #define BUILTIN_CITIES_COUNT 4  // 0:Szczecin, 1:Poznan, 2:Zlocieniec, 3:Katowice
 
+#define SZCZECIN_DISTRICTS_COUNT (sizeof(SZCZECIN_DISTRICTS) / sizeof(SZCZECIN_DISTRICTS[0]))
+#define EUROPE_CITIES_COUNT 0
+#define USA_CITIES_COUNT 0
+
 // Struktura dla predefiniowanych lokalizacji
 struct WeatherLocation {
     String cityName;
@@ -16,6 +20,18 @@ struct WeatherLocation {
     String timezone;
 };
 
+struct CustomCityEntry {
+    char name[24];
+    float latitude;
+    float longitude;
+};
+
+struct CityMenuEntry {
+    bool isCustom;
+    bool isRestoreItem;
+    int index;      // indeks wbudowany (0..3) lub indeks własny (0..customCityCount-1)
+    String label;
+};
 // Dzielnice i obszary Szczecina (4 miejsca po przecinku)
 const WeatherLocation SZCZECIN_DISTRICTS[] = {
     {"Szczecin", "PL", "Centrum", 53.4289, 14.5530, "CET-1CEST,M3.5.0/2,M10.5.0/3"},         // Centrum miasta (Plac Grunwaldzki)
@@ -84,15 +100,14 @@ extern const char* mainMenuOptions[5];
 const WeatherLocation EUROPE_CITIES[] = {};
 const WeatherLocation USA_CITIES[] = {};
 
-#define SZCZECIN_DISTRICTS_COUNT (sizeof(SZCZECIN_DISTRICTS) / sizeof(SZCZECIN_DISTRICTS[0]))
-#define EUROPE_CITIES_COUNT 0
-#define USA_CITIES_COUNT 0
-
 // Current location management
 class LocationManager {
 private:
     WeatherLocation currentLocation;
     bool locationSet = false;
+    CustomCityEntry customCities[MAX_CUSTOM_CITIES];
+    int customCityCount = 0;
+    uint8_t hiddenDefaultCitiesMask = 0;
 
 public:
     void setLocation(const WeatherLocation& location);
@@ -102,6 +117,28 @@ public:
     // Load/save from Preferences
     void loadLocationFromPreferences();
     void saveLocationToPreferences();
+    
+    // Zarządzanie listą miast (NVS "cities" - odporne na OTA)
+    void loadCityListFromPreferences();
+    void saveCityListToPreferences();
+    int getCustomCityCount() const { return customCityCount; }
+    const CustomCityEntry* getCustomCity(int idx) const;
+    bool addCustomCity(const String& name, float lat, float lon, String& errorOut);
+    bool removeCustomCity(int idx);
+
+    bool isBuiltinCityHidden(int builtinIdx) const;
+    void hideBuiltinCity(int builtinIdx);
+    uint8_t getHiddenBuiltinMask() const { return hiddenDefaultCitiesMask; }
+    void restoreAllBuiltinCities();
+
+    const char* getBuiltinCityName(int builtinIdx) const;
+    const WeatherLocation* getBuiltinDistricts(int builtinIdx, int& outCount) const;
+    WeatherLocation makeCustomWeatherLocation(const CustomCityEntry& entry) const;
+
+    // Widoczna lista do MENU_MAIN (wbudowane nieukryte + własne + opcjonalne Przywróć)
+    int getTotalCitiesCount() const;
+    int getVisibleMainMenuCount() const;
+    CityMenuEntry getVisibleMainMenuEntry(int visibleIdx) const;
     
     // Default location
     void setDefaultLocation() {

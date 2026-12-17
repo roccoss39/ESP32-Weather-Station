@@ -67,5 +67,9 @@ extern String customLongitude;
 extern bool editingLatitude;
 extern int coordinatesCursorPos;
 
+extern String customCityName;
+extern String customCityNameBackup;
+extern bool cityNameCaps;
+
 // Pomocnicze akcesory
 bool wifiTouch_isConnected();

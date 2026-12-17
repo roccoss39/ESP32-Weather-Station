@@ -103,6 +103,10 @@ int selectedCityIndex = 0;
 
 String customLatitude = "53.4289";
 String customLongitude = "14.5530";
+String customCityName = "";
+String customCityNameBackup = "";
+bool cityNameCaps = true;
+
 bool editingLatitude = true; 
 int coordinatesCursorPos = 0;
 
@@ -231,7 +235,8 @@ bool isWiFiConfigActive() {
           currentState == STATE_ENTER_COORDINATES ||
           currentState == STATE_SETTINGS_MENU ||
           currentState == STATE_BRIGHTNESS_SETTINGS ||
-          currentState == STATE_SCREEN_SELECTION);
+          currentState == STATE_SCREEN_SELECTION||
+          currentState == STATE_ENTER_CITY_NAME);
 }
 
 void exitWiFiConfigMode() {
@@ -748,16 +753,37 @@ void enterLocationSelectionMode(TFT_eSPI& tft) {
 }
 
 void enterCoordinatesMode(TFT_eSPI& tft) {
-  Serial.println("Entering CUSTOM COORDINATES MODE");
+  Serial.println("Entering ADD CITY / COORDINATES MODE");
   currentState = STATE_ENTER_COORDINATES;
-  
-  WeatherLocation currentLoc = locationManager.getCurrentLocation();
-  customLatitude = String(currentLoc.latitude, 4);
-  customLongitude = String(currentLoc.longitude, 4);
+
+  customCityName = "";
+  customLatitude = "";
+  customLongitude = "";
   editingLatitude = true;
   coordinatesCursorPos = 0;
-  
+
   drawCoordinatesScreen(tft);
+}
+
+// void enterCoordinatesMode(TFT_eSPI& tft) {
+//   Serial.println("Entering CUSTOM COORDINATES MODE");
+//   currentState = STATE_ENTER_COORDINATES;
+  
+//   WeatherLocation currentLoc = locationManager.getCurrentLocation();
+//   customLatitude = String(currentLoc.latitude, 4);
+//   customLongitude = String(currentLoc.longitude, 4);
+//   editingLatitude = true;
+//   coordinatesCursorPos = 0;
+  
+//   drawCoordinatesScreen(tft);
+// }
+
+void enterCityNameMode(TFT_eSPI& tft) {
+  Serial.println("Entering CITY NAME KEYBOARD MODE");
+  customCityNameBackup = customCityName;
+  cityNameCaps = (customCityName.length() == 0);
+  currentState = STATE_ENTER_CITY_NAME;
+  wifiTouchUI_drawCityNameScreen(tft);
 }
 
 void enterSettingsMenuMode(TFT_eSPI& tft) {

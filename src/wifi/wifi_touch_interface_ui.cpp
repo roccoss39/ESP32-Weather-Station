@@ -792,169 +792,362 @@ void wifiTouchUI_handleBrightnessTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
 
 // ===== Location screen =====
 
+// ===== Location screen (with persistent custom cities & delete) =====
+
+static bool confirmDeleteCity = false;
+static CityMenuEntry pendingDeleteEntry = {false, false, -1, ""};
+
+static void triggerWeatherRefreshForNewLocation(const WeatherLocation& selectedLocation) {
+  locationManager.setLocation(selectedLocation);
+  isLocationSavePending = true;
+
+  weather.isValid = false;
+  weeklyForecast.isValid = false;
+  forecast.isValid = false;
+
+  extern unsigned long lastWeatherCheckGlobal;
+  extern unsigned long lastForecastCheckGlobal;
+  extern unsigned long lastWeeklyUpdate;
+  extern bool weatherErrorModeGlobal;
+  extern bool forecastErrorModeGlobal;
+  extern bool weeklyErrorModeGlobal;
+
+  weatherErrorModeGlobal = true;
+  forecastErrorModeGlobal = true;
+  weeklyErrorModeGlobal = true;
+  lastWeatherCheckGlobal = millis() - 20000;
+  lastForecastCheckGlobal = millis() - 20000;
+  lastWeeklyUpdate = millis() - 15000000;
+
+  extern bool isWeatherRefreshInProgress;
+  extern unsigned long weatherRefreshStartMs;
+  extern unsigned long weatherRefreshTimeoutMs;
+  isWeatherRefreshInProgress = true;
+  weatherRefreshStartMs = millis();
+  weatherRefreshTimeoutMs = 10000UL;
+}
+
+static bool parseValidCoordinate(const String& s, float minVal, float maxVal, float& outVal) {
+  String t = s;
+  t.trim();
+  if (t.length() == 0) return false;
+
+  bool hasDot = false;
+  bool hasDigit = false;
+  for (unsigned int i = 0; i < t.length(); i++) {
+    char c = t[i];
+    if (c == '-') {
+      if (i != 0) return false;
+    } else if (c == '.') {
+      if (hasDot) return false;
+      hasDot = true;
+    } else if (c >= '0' && c <= '9') {
+      hasDigit = true;
+    } else {
+      return false;
+    }
+  }
+  if (!hasDigit) return false;
+
+  float val = t.toFloat();
+  if (val < minVal || val > maxVal) return false;
+  outVal = val;
+  return true;
+}
+
+static const char* CITY_KEYS[4][12] = {
+  {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "."},
+  {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "/", "'"},
+  {"a", "s", "d", "f", "g", "h", "j", "k", "l", ",", "_", ":"},
+  {"z", "x", "c", "v", "b", "n", "m", "(", ")", "+", "!", "?"}
+};
+
 void wifiTouchUI_drawLocationScreen(TFT_eSPI& tft) {
   tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
   tft.setTextColor(CYAN);
   tft.setTextSize(2);
-  tft.setCursor(10, 5);
+  tft.setCursor(10, 6);
 
   if (currentMenuState == MENU_MAIN) {
-    tft.println("WYBIERZ MIASTO");
+    tft.print("WYBIERZ MIASTO");
+
+    // Przycisk + DODAJ (prawy górny róg - widoczny na ekranie 320x240)
+    tft.fillRect(222, 3, 92, 24, GREEN);
+    tft.drawRect(222, 3, 92, 24, WHITE);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextSize(1);
+    tft.setTextColor(BLACK);
+    tft.drawString("+ DODAJ", 222 + 46, 15);
+    tft.setTextDatum(TL_DATUM);
   } else {
-    tft.printf("DZIELNICE: %s", mainMenuOptions[selectedCityIndex]);
-  }
-
-  const WeatherLocation* cityList = nullptr;
-  int cityCount = 0;
-
-  if (currentMenuState == MENU_MAIN) {
-    cityCount = 5; 
-  } else if (currentMenuState == MENU_DISTRICTS) {
-    if (selectedCityIndex == 0) {
-      cityList = SZCZECIN_DISTRICTS;
-      cityCount = SZCZECIN_DISTRICTS_COUNT;
-    } else if (selectedCityIndex == 1) {
-      cityList = POZNAN_DISTRICTS;
-      cityCount = POZNAN_DISTRICTS_COUNT;
-    } else if (selectedCityIndex == 2) {
-      cityList = ZLOCIENIEC_AREAS;
-      cityCount = ZLOCIENIEC_AREAS_COUNT;
-    } else if (selectedCityIndex == 3) {
-      cityList = KATOWICE_DISTRICTS;
-      cityCount = KATOWICE_DISTRICTS_COUNT;
-    }
+    String header = String("DZIELN.: ") + String(locationManager.getBuiltinCityName(selectedCityIndex));
+    tft.print(header);
   }
 
   WeatherLocation currentLoc = locationManager.getCurrentLocation();
 
-  tft.fillRect(0, 28, tft.width(), 24, BLACK);
+  tft.fillRect(0, 29, tft.width(), 16, BLACK);
   tft.setTextColor(YELLOW, BLACK);
   tft.setTextSize(1);
-  tft.setCursor(10, 35);
-  tft.printf("Aktualna: %s", currentLoc.displayName.c_str());
+  tft.setCursor(10, 32);
+  String activeLabel = currentLoc.displayName;
+  if (activeLabel.length() > 38) activeLabel = activeLabel.substring(0, 38) + "..";
+  tft.printf("Aktualna: %s", activeLabel.c_str());
 
-  tft.setTextColor(WHITE);
-  int yPos = 60;
-  const int maxVisibleItems = 5;
+  const WeatherLocation* districtList = nullptr;
+  int itemCount = 0;
+
+  if (currentMenuState == MENU_MAIN) {
+    itemCount = locationManager.getVisibleMainMenuCount();
+  } else {
+    districtList = locationManager.getBuiltinDistricts(selectedCityIndex, itemCount);
+  }
+
+  if (itemCount > 0) {
+    currentLocationIndex = constrain(currentLocationIndex, 0, itemCount - 1);
+  } else {
+    currentLocationIndex = 0;
+  }
+
+  const int maxVisibleItems = 6;
+  const int listStartY = 48;
+  const int rowStep = 25;
+  const int rowH = 23;
 
   int scrollOffset = 0;
   if (currentLocationIndex >= maxVisibleItems) {
     scrollOffset = currentLocationIndex - maxVisibleItems + 1;
   }
 
-  for (int i = 0; i < min(cityCount, maxVisibleItems); i++) {
+  for (int i = 0; i < min(itemCount - scrollOffset, maxVisibleItems); i++) {
     int itemIndex = i + scrollOffset;
-    if (itemIndex >= cityCount) break;
-
+    int yPos = listStartY + i * rowStep;
     bool isSelected = (itemIndex == currentLocationIndex);
-    uint16_t bgColor = isSelected ? BLUE : BLACK;
-
-    tft.fillRect(10, yPos - 2, 300, 22, bgColor);
-    tft.setTextColor(WHITE);
-    tft.setCursor(15, yPos + 2);
 
     if (currentMenuState == MENU_MAIN) {
-      if (isSelected) tft.print("-> ");
-      else tft.print("  ");
-      tft.printf("%s", mainMenuOptions[itemIndex]);
-    } else if (currentMenuState == MENU_DISTRICTS) {
-      bool isCurrent = (String(cityList[itemIndex].displayName) == String(currentLoc.displayName));
+      CityMenuEntry entry = locationManager.getVisibleMainMenuEntry(itemIndex);
+      bool isCurrent = false;
 
-      if (isCurrent) {
-        tft.fillRect(10, yPos - 2, 300, 22, GREEN);
-        tft.print("[x] ");
-      } else if (isSelected) {
-        tft.print("-> ");
-      } else {
-        tft.print("  ");
+      if (entry.isCustom) {
+        const CustomCityEntry* c = locationManager.getCustomCity(entry.index);
+        if (c != nullptr) {
+          isCurrent = (currentLoc.displayName == entry.label &&
+                       fabs(currentLoc.latitude - c->latitude) < 0.001f &&
+                       fabs(currentLoc.longitude - c->longitude) < 0.001f);
+        }
+      } else if (!entry.isRestoreItem) {
+        isCurrent = (currentLoc.cityName == entry.label);
       }
 
-      tft.printf("%s", cityList[itemIndex].displayName);
-      tft.setCursor(200, yPos + 2);
-      tft.printf("%.4f,%.4f", cityList[itemIndex].latitude, cityList[itemIndex].longitude);
+      uint16_t bgColor = isSelected ? BLUE : (isCurrent ? DARK_GREEN : BLACK);
+      uint16_t borderColor = isSelected ? WHITE : (entry.isRestoreItem ? DARKGRAY : (isCurrent ? GREEN : DARKGRAY));
+      tft.fillRect(8, yPos, 304, rowH, bgColor);
+      tft.drawRect(8, yPos, 304, rowH, borderColor);
+
+      tft.setTextSize(1);
+      tft.setTextDatum(ML_DATUM);
+      tft.setTextColor(entry.isRestoreItem ? CYAN : WHITE);
+
+      String prefix = isSelected ? "-> " : (isCurrent ? "[x] " : "    ");
+      String rowText = prefix + entry.label;
+      if (rowText.length() > 28) rowText = rowText.substring(0, 28) + "..";
+      tft.drawString(rowText, 14, yPos + rowH / 2);
+
+      tft.setTextDatum(MR_DATUM);
+      if (entry.isCustom) {
+        const CustomCityEntry* c = locationManager.getCustomCity(entry.index);
+        if (c != nullptr) {
+          tft.setTextColor(YELLOW);
+          tft.drawString(String(c->latitude, 2) + "," + String(c->longitude, 2), 305, yPos + rowH / 2);
+        }
+      } else if (!entry.isRestoreItem) {
+        tft.setTextColor(TFT_LIGHTGREY);
+        tft.drawString("dzielnice >", 305, yPos + rowH / 2);
+      }
+    } else if (districtList != nullptr) {
+      bool isCurrent = (districtList[itemIndex].displayName == currentLoc.displayName &&
+                        districtList[itemIndex].cityName == currentLoc.cityName);
+
+      uint16_t bgColor = isSelected ? BLUE : (isCurrent ? DARK_GREEN : BLACK);
+      tft.fillRect(8, yPos, 304, rowH, bgColor);
+      tft.drawRect(8, yPos, 304, rowH, isSelected ? WHITE : (isCurrent ? GREEN : DARKGRAY));
+
+      tft.setTextSize(1);
+      tft.setTextDatum(ML_DATUM);
+      tft.setTextColor(WHITE);
+      String prefix = isCurrent ? "[x] " : (isSelected ? "-> " : "    ");
+      tft.drawString(prefix + districtList[itemIndex].displayName, 14, yPos + rowH / 2);
+
+      tft.setTextDatum(MR_DATUM);
+      tft.setTextColor(TFT_LIGHTGREY);
+      tft.drawString(String(districtList[itemIndex].latitude, 4) + "," + String(districtList[itemIndex].longitude, 4),
+                     305, yPos + rowH / 2);
     }
-
-    yPos += 25;
   }
 
-  // Navigation buttons
-  tft.fillRect(10, 210, 50, 25, DARKGRAY);
+  // Dolny pasek przycisków (y: 204..234 - całkowicie w granicach 240 px)
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(1);
+
+  tft.fillRect(4, 204, 48, 30, DARKGRAY);
+  tft.drawRect(4, 204, 48, 30, WHITE);
   tft.setTextColor(WHITE);
-  tft.setCursor(25, 218);
-  tft.print("UP");
+  tft.drawString("GORA", 4 + 24, 219);
 
-  tft.fillRect(70, 210, 50, 25, DARKGRAY);
-  tft.setCursor(80, 218);
-  tft.print("DOWN");
+  tft.fillRect(56, 204, 48, 30, DARKGRAY);
+  tft.drawRect(56, 204, 48, 30, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("DOL", 56 + 24, 219);
 
-  // Action buttons
-  tft.fillRect(130, 210, 60, 25, GREEN);
-  tft.setCursor(145, 218);
-  tft.print("WYBIERZ");
+  tft.fillRect(108, 204, 72, 30, GREEN);
+  tft.drawRect(108, 204, 72, 30, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("WYBIERZ", 108 + 36, 219);
 
-  tft.fillRect(200, 210, 50, 25, RED);
-  tft.setCursor(213, 218);
-  tft.print("POWROT");
+  if (currentMenuState == MENU_MAIN) {
+    tft.fillRect(184, 204, 62, 30, RED);
+    tft.drawRect(184, 204, 62, 30, WHITE);
+    tft.setTextColor(WHITE);
+    tft.drawString("USUN", 184 + 31, 219);
 
-  tft.fillRect(260, 210, 55, 25, ORANGE);
-  tft.setCursor(270, 218);
-  tft.print("ZAPISZ");
-
-  if (cityCount > 5) {
-    tft.setTextColor(DARKGRAY);
-    tft.setTextSize(1);
-    tft.setCursor(10, 185);
-    if (currentMenuState == MENU_MAIN) tft.printf("(5 opcji - uzyj UP/DOWN)");
-    else tft.printf("(%d dzielnic - uzyj UP/DOWN)", cityCount);
-  
+    tft.fillRect(250, 204, 66, 30, ORANGE);
+    tft.drawRect(250, 204, 66, 30, WHITE);
+    tft.setTextColor(BLACK);
+    tft.drawString("POWROT", 250 + 33, 219);
+  } else {
+    tft.fillRect(184, 204, 132, 30, ORANGE);
+    tft.drawRect(184, 204, 132, 30, WHITE);
+    tft.setTextColor(BLACK);
+    tft.drawString("POWROT DO MIAST", 184 + 66, 219);
   }
 
-  // Custom coordinates button
-  tft.fillRect(10, 240, 100, 25, PURPLE);
-  tft.setCursor(25, 248);
-  tft.print("CUSTOM GPS");
+  // Okno potwierdzenia usunięcia miasta
+  if (confirmDeleteCity) {
+    tft.fillRect(25, 55, 270, 135, BLACK);
+    tft.drawRect(25, 55, 270, 135, RED);
+    tft.drawRect(27, 57, 266, 131, WHITE);
+
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextSize(2);
+    tft.setTextColor(RED);
+    tft.drawString("USUNAC MIASTO?", 160, 82);
+
+    tft.setTextColor(YELLOW);
+    tft.setTextSize(2);
+    String delName = pendingDeleteEntry.label;
+    if (delName.length() > 18) delName = delName.substring(0, 18) + "..";
+    tft.drawString(delName, 160, 112);
+
+    tft.fillRect(40, 138, 110, 38, RED);
+    tft.drawRect(40, 138, 110, 38, WHITE);
+    tft.setTextColor(WHITE);
+    tft.drawString("TAK", 40 + 55, 157);
+
+    tft.fillRect(170, 138, 110, 38, DARKGRAY);
+    tft.drawRect(170, 138, 110, 38, WHITE);
+    tft.setTextColor(WHITE);
+    tft.drawString("NIE", 170 + 55, 157);
+  }
+
+  tft.setTextDatum(TL_DATUM);
 }
 
 void wifiTouchUI_handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
-  if (y >= 60 && y <= 185) {
-    int clickedIndex = (y - 60) / 25;
+  // 0. Obsługa okna potwierdzenia usunięcia
+  if (confirmDeleteCity) {
+    if (y >= 138 && y <= 176) {
+      // TAK
+      if (x >= 40 && x <= 150) {
+        WeatherLocation currentLoc = locationManager.getCurrentLocation();
+        bool deletedActive = false;
 
-    int scrollOffset = 0;
-    if (currentLocationIndex >= 5) scrollOffset = currentLocationIndex - 5 + 1;
-
-    int realIndex = clickedIndex + scrollOffset;
-
-    if (currentMenuState == MENU_MAIN) {
-      if (realIndex >= 0 && realIndex < 5) { 
-        currentLocationIndex = realIndex;
-        selectedCityIndex = realIndex;
-
-        if (realIndex == 4) { 
-          return;
+        if (pendingDeleteEntry.isCustom) {
+          const CustomCityEntry* c = locationManager.getCustomCity(pendingDeleteEntry.index);
+          if (c != nullptr) {
+            deletedActive = (currentLoc.displayName == pendingDeleteEntry.label &&
+                             fabs(currentLoc.latitude - c->latitude) < 0.001f &&
+                             fabs(currentLoc.longitude - c->longitude) < 0.001f);
+          }
+          locationManager.removeCustomCity(pendingDeleteEntry.index);
+        } else if (!pendingDeleteEntry.isRestoreItem) {
+          deletedActive = (currentLoc.cityName == pendingDeleteEntry.label);
+          locationManager.hideBuiltinCity(pendingDeleteEntry.index);
         }
 
-        currentMenuState = MENU_DISTRICTS;
-        currentLocationIndex = 0;
+        confirmDeleteCity = false;
+
+        int newCount = locationManager.getVisibleMainMenuCount();
+        if (currentLocationIndex >= newCount && newCount > 0) {
+          currentLocationIndex = newCount - 1;
+        }
+
+        // Jeśli usunięto aktualnie wybrane miasto, przełącz na pierwsze dostępne z listy
+        if (deletedActive && locationManager.getTotalCitiesCount() > 0) {
+          CityMenuEntry fallback = locationManager.getVisibleMainMenuEntry(0);
+          if (fallback.isCustom) {
+            const CustomCityEntry* c = locationManager.getCustomCity(fallback.index);
+            if (c != nullptr) triggerWeatherRefreshForNewLocation(locationManager.makeCustomWeatherLocation(*c));
+          } else if (!fallback.isRestoreItem) {
+            int cnt = 0;
+            const WeatherLocation* list = locationManager.getBuiltinDistricts(fallback.index, cnt);
+            if (list != nullptr && cnt > 0) triggerWeatherRefreshForNewLocation(list[0]);
+          }
+        }
+
         wifiTouchUI_drawLocationScreen(tft);
         return;
       }
-    } else if (currentMenuState == MENU_DISTRICTS) {
-      int maxItems = 0;
-      if (selectedCityIndex == 0) maxItems = SZCZECIN_DISTRICTS_COUNT;
-      else if (selectedCityIndex == 1) maxItems = POZNAN_DISTRICTS_COUNT;
-      else if (selectedCityIndex == 2) maxItems = ZLOCIENIEC_AREAS_COUNT;
-      else if (selectedCityIndex == 3) maxItems = KATOWICE_DISTRICTS_COUNT;
 
-      if (realIndex >= 0 && realIndex < maxItems) {
-        currentLocationIndex = realIndex;
+      // NIE
+      if (x >= 170 && x <= 280) {
+        confirmDeleteCity = false;
         wifiTouchUI_drawLocationScreen(tft);
         return;
       }
     }
+    return;
   }
 
-  if (y >= 210 && y <= 235) {
-    if (x >= 10 && x <= 60) {
+  // 1. Przycisk + DODAJ (prawy górny róg w MENU_MAIN)
+  if (currentMenuState == MENU_MAIN && y >= 0 && y <= 30 && x >= 218 && x <= 318) {
+    tft.fillRect(222, 3, 92, 24, YELLOW);
+    delay(120);
+    enterCoordinatesMode(tft);
+    return;
+  }
+
+  const int maxVisibleItems = 6;
+  const int listStartY = 48;
+  const int rowStep = 25;
+
+  int maxItems = 0;
+  if (currentMenuState == MENU_MAIN) {
+    maxItems = locationManager.getVisibleMainMenuCount();
+  } else {
+    locationManager.getBuiltinDistricts(selectedCityIndex, maxItems);
+  }
+
+  int scrollOffset = 0;
+  if (currentLocationIndex >= maxVisibleItems) {
+    scrollOffset = currentLocationIndex - maxVisibleItems + 1;
+  }
+
+  // 2. Dotknięcie wiersza listy (tylko zaznacza wiersz, aby można było kliknąć WYBIERZ lub USUN)
+  if (y >= listStartY && y < listStartY + maxVisibleItems * rowStep && x >= 8 && x <= 312) {
+    int clickedRow = (y - listStartY) / rowStep;
+    int realIndex = clickedRow + scrollOffset;
+    if (realIndex >= 0 && realIndex < maxItems) {
+      currentLocationIndex = realIndex;
+      wifiTouchUI_drawLocationScreen(tft);
+    }
+    return;
+  }
+
+  // 3. Dolny pasek przycisków (y: 202..238)
+  if (y >= 202 && y <= 238) {
+    // GORA
+    if (x >= 4 && x <= 52) {
       if (currentLocationIndex > 0) {
         currentLocationIndex--;
         wifiTouchUI_drawLocationScreen(tft);
@@ -962,16 +1155,8 @@ void wifiTouchUI_handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
       return;
     }
 
-    if (x >= 70 && x <= 120) {
-      int maxItems = 0;
-      if (currentMenuState == MENU_MAIN) maxItems = 5;
-      else if (currentMenuState == MENU_DISTRICTS) {
-        if (selectedCityIndex == 0) maxItems = SZCZECIN_DISTRICTS_COUNT;
-        else if (selectedCityIndex == 1) maxItems = POZNAN_DISTRICTS_COUNT;
-        else if (selectedCityIndex == 2) maxItems = ZLOCIENIEC_AREAS_COUNT;
-        else if (selectedCityIndex == 3) maxItems = KATOWICE_DISTRICTS_COUNT;
-      }
-
+    // DOL
+    if (x >= 56 && x <= 104) {
       if (currentLocationIndex < maxItems - 1) {
         currentLocationIndex++;
         wifiTouchUI_drawLocationScreen(tft);
@@ -979,382 +1164,541 @@ void wifiTouchUI_handleLocationTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
       return;
     }
 
-    if (x >= 130 && x <= 190) {
+    // WYBIERZ
+    if (x >= 108 && x <= 180) {
+      if (maxItems == 0) return;
+
       if (currentMenuState == MENU_MAIN) {
-        if (currentLocationIndex == 4) {
-          enterCoordinatesMode(tft);
+        CityMenuEntry entry = locationManager.getVisibleMainMenuEntry(currentLocationIndex);
+        if (entry.isRestoreItem) {
+          locationManager.restoreAllBuiltinCities();
+          currentLocationIndex = 0;
+          wifiTouchUI_drawLocationScreen(tft);
           return;
         }
-
-        selectedCityIndex = currentLocationIndex;
+        if (entry.isCustom) {
+          const CustomCityEntry* c = locationManager.getCustomCity(entry.index);
+          if (c != nullptr) {
+            triggerWeatherRefreshForNewLocation(locationManager.makeCustomWeatherLocation(*c));
+            tft.fillRect(108, 204, 72, 30, YELLOW);
+            tft.setTextDatum(MC_DATUM);
+            tft.setTextColor(BLACK);
+            tft.setTextSize(1);
+            tft.drawString("USTAWIONO", 108 + 36, 219);
+            tft.setTextDatum(TL_DATUM);
+            delay(200);
+            wifiTouchUI_drawLocationScreen(tft);
+          }
+          return;
+        }
+        // Miasto wbudowane -> otwórz dzielnice
+        selectedCityIndex = entry.index;
         currentMenuState = MENU_DISTRICTS;
         currentLocationIndex = 0;
         wifiTouchUI_drawLocationScreen(tft);
         return;
-      }
-
-      if (currentMenuState == MENU_DISTRICTS) {
-        const WeatherLocation* cityList = nullptr;
-        if (selectedCityIndex == 0) cityList = SZCZECIN_DISTRICTS;
-        else if (selectedCityIndex == 1) cityList = POZNAN_DISTRICTS;
-        else if (selectedCityIndex == 2) cityList = ZLOCIENIEC_AREAS;
-        else if (selectedCityIndex == 3) cityList = KATOWICE_DISTRICTS;
-
-        if (cityList) {
-          WeatherLocation selectedLocation = cityList[currentLocationIndex];
-          locationManager.setLocation(selectedLocation);
-          isLocationSavePending = true;
-
-          weather.isValid = false;
-          weeklyForecast.isValid = false;
-          forecast.isValid = false;
-
-          tft.fillRect(130, 210, 60, 25, YELLOW);
+      } else {
+        int distCount = 0;
+        const WeatherLocation* cityList = locationManager.getBuiltinDistricts(selectedCityIndex, distCount);
+        if (cityList != nullptr && currentLocationIndex >= 0 && currentLocationIndex < distCount) {
+          triggerWeatherRefreshForNewLocation(cityList[currentLocationIndex]);
+          tft.fillRect(108, 204, 72, 30, YELLOW);
+          tft.setTextDatum(MC_DATUM);
           tft.setTextColor(BLACK);
-          tft.setCursor(145, 218);
-          tft.print("SET!");
-          delay(150);
-
-          extern unsigned long lastWeatherCheckGlobal;
-          extern unsigned long lastForecastCheckGlobal;
-          extern unsigned long lastWeeklyUpdate;
-          extern bool weatherErrorModeGlobal;
-          extern bool forecastErrorModeGlobal;
-          extern bool weeklyErrorModeGlobal;
-
-          weatherErrorModeGlobal = true;
-          forecastErrorModeGlobal = true;
-          weeklyErrorModeGlobal = true;
-          lastWeatherCheckGlobal = millis() - 20000;
-          lastForecastCheckGlobal = millis() - 20000;
-          lastWeeklyUpdate = millis() - 15000000;
-
-          extern bool isWeatherRefreshInProgress;
-          extern unsigned long weatherRefreshStartMs;
-          isWeatherRefreshInProgress = true;
-          weatherRefreshStartMs = millis();
-          extern unsigned long weatherRefreshTimeoutMs;
-          weatherRefreshTimeoutMs = 10000UL;
-
+          tft.setTextSize(1);
+          tft.drawString("USTAWIONO", 108 + 36, 219);
+          tft.setTextDatum(TL_DATUM);
+          delay(200);
           wifiTouchUI_drawLocationScreen(tft);
         }
         return;
       }
     }
 
-    if (x >= 200 && x <= 250) {
-      if (currentMenuState == MENU_DISTRICTS) {
-        currentMenuState = MENU_MAIN;
-        currentLocationIndex = selectedCityIndex;
+    if (currentMenuState == MENU_MAIN) {
+      // USUN
+      if (x >= 184 && x <= 246) {
+        if (maxItems == 0) return;
+        CityMenuEntry entry = locationManager.getVisibleMainMenuEntry(currentLocationIndex);
+        if (entry.isRestoreItem) return;
+
+        if (locationManager.getTotalCitiesCount() <= 1) {
+          tft.fillRect(10, 4, 300, 22, RED);
+          tft.setTextDatum(MC_DATUM);
+          tft.setTextColor(WHITE);
+          tft.setTextSize(1);
+          tft.drawString("Minimum 1 miasto musi pozostac na liscie!", 160, 15);
+          tft.setTextDatum(TL_DATUM);
+          delay(850);
+          wifiTouchUI_drawLocationScreen(tft);
+          return;
+        }
+
+        pendingDeleteEntry = entry;
+        confirmDeleteCity = true;
         wifiTouchUI_drawLocationScreen(tft);
-      } else {
+        return;
+      }
+
+      // POWROT
+      if (x >= 250 && x <= 316) {
+        confirmDeleteCity = false;
         currentState = STATE_CONFIG_MODE;
         drawConfigModeScreen();
+        return;
       }
-      return;
+    } else {
+      // POWROT DO MIAST (MENU_DISTRICTS)
+      if (x >= 184 && x <= 316) {
+        int restoreIdx = 0;
+        int mainCount = locationManager.getVisibleMainMenuCount();
+        for (int i = 0; i < mainCount; i++) {
+          CityMenuEntry e = locationManager.getVisibleMainMenuEntry(i);
+          if (!e.isCustom && !e.isRestoreItem && e.index == selectedCityIndex) {
+            restoreIdx = i;
+            break;
+          }
+        }
+        currentMenuState = MENU_MAIN;
+        currentLocationIndex = restoreIdx;
+        wifiTouchUI_drawLocationScreen(tft);
+        return;
+      }
     }
-
-    if (x >= 260 && x <= 315) {
-      tft.fillRect(260, 210, 55, 25, YELLOW);
-      tft.setTextColor(BLACK);
-      tft.setCursor(270, 218);
-      tft.print("ZAPISANO");
-      delay(100);
-      currentState = STATE_CONFIG_MODE;
-      drawConfigModeScreen();
-      return;
-    }
-  }
-
-  if (y >= 240 && y <= 265 && x >= 10 && x <= 110) {
-    tft.fillRect(10, 240, 100, 25, YELLOW);
-    tft.setTextColor(BLACK);
-    tft.setCursor(25, 248);
-    tft.print("OPENING");
-    delay(100);
-    enterCoordinatesMode(tft);
   }
 }
 
-// ===== Coordinates screen =====
+// ===== Add City / Coordinates screen =====
 
 void wifiTouchUI_drawCoordinatesScreen(TFT_eSPI& tft) {
   tft.fillScreen(BLACK);
-  tft.setTextColor(WHITE);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(CYAN);
   tft.setTextSize(2);
-  tft.setCursor(10, 5);
-  tft.println("WLASNE WSPOLRZEDNE");
+  tft.setCursor(10, 4);
+  tft.print("NOWE MIASTO");
 
-  tft.setTextColor(YELLOW);
+  // Pole Nazwa miasta
   tft.setTextSize(1);
-  tft.setCursor(10, 35);
-  tft.println("Wpisz wspolrzedne GPS (dok. 4 miejsca po przecinku):");
-
-  WeatherLocation currentLoc = locationManager.getCurrentLocation();
-  tft.setTextColor(GRAY);
-  tft.setCursor(10, 50);
-  tft.printf("Current: %.4f, %.4f", currentLoc.latitude, currentLoc.longitude);
-
-  uint16_t latColor = editingLatitude ? CYAN : WHITE;
-  tft.setTextColor(latColor);
-  tft.setTextSize(1);
-  tft.setCursor(10, 80);
-  tft.print("Szer. geogr. (N/S): ");
-
-  tft.fillRect(130, 75, 100, 20, editingLatitude ? BLUE : DARKGRAY);
   tft.setTextColor(WHITE);
-  tft.setCursor(135, 80);
+  tft.setCursor(10, 35);
+  tft.print("Nazwa:");
+
+  tft.fillRect(68, 28, 182, 22, DARKGRAY);
+  tft.drawRect(68, 28, 182, 22, CYAN);
+  tft.setCursor(74, 35);
+  if (customCityName.length() > 0) {
+    tft.setTextColor(YELLOW);
+    tft.print(customCityName);
+  } else {
+    tft.setTextColor(TFT_LIGHTGREY);
+    tft.print("(dotknij - wpisz)");
+  }
+
+  tft.fillRect(256, 28, 58, 22, BLUE);
+  tft.drawRect(256, 28, 58, 22, WHITE);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(WHITE);
+  tft.drawString("ABC", 256 + 29, 39);
+  tft.setTextDatum(TL_DATUM);
+
+  // Pole Szerokość geograficzna (Lat)
+  tft.setTextColor(editingLatitude ? CYAN : WHITE);
+  tft.setCursor(10, 63);
+  tft.print("Szer.:");
+
+  tft.fillRect(68, 56, 142, 22, editingLatitude ? BLUE : DARKGRAY);
+  tft.drawRect(68, 56, 142, 22, editingLatitude ? WHITE : GRAY);
+  tft.setTextColor(WHITE);
+  tft.setCursor(74, 63);
   tft.print(customLatitude);
 
-  if (editingLatitude && (millis() / 500) % 2) {
-    int cursorX = 135 + coordinatesCursorPos * 6;
-    tft.drawLine(cursorX, 95, cursorX + 5, 95, WHITE);
-  }
+  tft.setTextColor(GRAY);
+  tft.setCursor(216, 63);
+  tft.print("(N/S)");
 
-  uint16_t lonColor = !editingLatitude ? CYAN : WHITE;
-  tft.setTextColor(lonColor);
-  tft.setCursor(10, 110);
-  tft.print("Dlug. geogr. (E/W): ");
+  // Pole Długość geograficzna (Lon)
+  tft.setTextColor(!editingLatitude ? CYAN : WHITE);
+  tft.setCursor(10, 91);
+  tft.print("Dlug.:");
 
-  tft.fillRect(130, 105, 100, 20, !editingLatitude ? BLUE : DARKGRAY);
+  tft.fillRect(68, 84, 142, 22, !editingLatitude ? BLUE : DARKGRAY);
+  tft.drawRect(68, 84, 142, 22, !editingLatitude ? WHITE : GRAY);
   tft.setTextColor(WHITE);
-  tft.setCursor(135, 110);
+  tft.setCursor(74, 91);
   tft.print(customLongitude);
 
-  if (!editingLatitude && (millis() / 500) % 2) {
-    int cursorX = 135 + coordinatesCursorPos * 6;
-    tft.drawLine(cursorX, 125, cursorX + 5, 125, WHITE);
-  }
+  tft.setTextColor(GRAY);
+  tft.setCursor(216, 91);
+  tft.print("(E/W)");
 
-  tft.fillRect(250, 80, 60, 45, PURPLE);
+  // Przełącznik pola Lat/Lon
+  tft.fillRect(256, 56, 58, 50, PURPLE);
+  tft.drawRect(256, 56, 58, 50, WHITE);
+  tft.setTextDatum(MC_DATUM);
   tft.setTextColor(WHITE);
-  tft.setCursor(255, 95);
-  tft.print(editingLatitude ? "DO DLG" : "DO SZR");
+  tft.drawString(editingLatitude ? "DO DLG" : "DO SZR", 256 + 29, 81);
 
-  int keyW = 28;
-  int keyH = 25;
-  int gap = 4;
-  int startX = 5;
+  // Klawiatura numeryczna (5 kolumn)
+  const int startX = 6;
+  const int keyW = 38;
+  const int keyH = 30;
+  const int gap = 4;
 
-  int row1[3] = {1, 2, 3};
-  for (int i = 0; i < 3; i++) {
-    int x = startX + i * (keyW + gap);
-    int y = 140;
-    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
+  const char* row1[5] = {"1", "2", "3", "4", "5"};
+  const char* row2[5] = {"6", "7", "8", "9", "0"};
+
+  tft.setTextSize(2);
+  for (int i = 0; i < 5; i++) {
+    int kx = startX + i * (keyW + gap);
+
+    tft.fillRect(kx, 120, keyW, keyH, DARKGRAY);
+    tft.drawRect(kx, 120, keyW, keyH, WHITE);
     tft.setTextColor(WHITE);
-    tft.setCursor(x + 10, y + 8);
-    tft.print(row1[i]);
+    tft.drawString(row1[i], kx + keyW / 2, 120 + keyH / 2);
+
+    tft.fillRect(kx, 155, keyW, keyH, DARKGRAY);
+    tft.drawRect(kx, 155, keyW, keyH, WHITE);
+    tft.drawString(row2[i], kx + keyW / 2, 155 + keyH / 2);
   }
 
-  int row2[4] = {4, 5, 6, 0};
-  for (int i = 0; i < 4; i++) {
-    int x = startX + i * (keyW + gap);
-    int y = 170;
-    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
-    tft.setTextColor(WHITE);
-    tft.setCursor(x + 10, y + 8);
-    tft.print(row2[i]);
-  }
+  // Kropka i minus
+  tft.fillRect(startX, 190, keyW, keyH, DARKGRAY);
+  tft.drawRect(startX, 190, keyW, keyH, WHITE);
+  tft.drawString(".", startX + keyW / 2, 190 + keyH / 2);
 
-  int row3[3] = {7, 8, 9};
-  for (int i = 0; i < 3; i++) {
-    int x = startX + i * (keyW + gap);
-    int y = 200;
-    tft.fillRect(x, y, keyW, keyH, DARKGRAY);
-    tft.setTextColor(WHITE);
-    tft.setCursor(x + 10, y + 8);
-    tft.print(row3[i]);
-  }
+  tft.fillRect(startX + keyW + gap, 190, keyW, keyH, DARKGRAY);
+  tft.drawRect(startX + keyW + gap, 190, keyW, keyH, WHITE);
+  tft.drawString("-", startX + keyW + gap + keyW / 2, 190 + keyH / 2);
 
-  int dotX = startX + 3 * (keyW + gap);
-  tft.fillRect(dotX, 200, keyW, keyH, DARKGRAY);
-  tft.setTextColor(WHITE);
-  tft.setCursor(dotX + 10, 208);
-  tft.print(".");
-
-  int minusX = startX + 4 * (keyW + gap);
-  tft.fillRect(minusX, 200, keyW, keyH, DARKGRAY);
-  tft.setCursor(minusX + 10, 208);
-  tft.print("-");
-
-  int funcX = 175;
-  int funcW = 65;
-  int backX = 245;
-  int backW = 70;
-
-  tft.fillRect(backX, 140, backW, 25, RED);
-  tft.setTextColor(WHITE);
-  tft.setCursor(backX + 10, 148);
-  tft.print("WYCZYSC");
-
-  tft.fillRect(funcX, 170, funcW, 25, GRAY);
-  tft.setCursor(funcX + 10, 178);
-  tft.print("WYJSCIE");
-
-  tft.fillRect(backX, 170, backW, 25, ORANGE);
-  tft.setCursor(backX + 15, 178);
-  tft.print("COFNIJ");
-
-  tft.fillRect(funcX, 200, funcW, 25, YELLOW);
-  tft.setTextColor(BLACK);
-  tft.setCursor(funcX + 20, 208);
-  tft.print("TEST");
-
-  tft.fillRect(backX, 200, backW, 25, GREEN);
-  tft.setTextColor(WHITE);
-  tft.setCursor(backX + 20, 208);
-  tft.print("USTAW");
-
-  tft.setTextColor(GREEN);
   tft.setTextSize(1);
-  tft.setCursor(10, 230);
-  tft.print("Format np. 53.4242");
+  tft.setTextColor(GRAY);
+  tft.setTextDatum(TL_DATUM);
+  tft.drawString("np. 50.0647", 94, 201);
+
+  // Prawe przyciski funkcyjne
+  tft.setTextDatum(MC_DATUM);
+  tft.fillRect(222, 120, 45, 30, ORANGE);
+  tft.drawRect(222, 120, 45, 30, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("DEL", 222 + 22, 135);
+
+  tft.fillRect(271, 120, 43, 30, RED);
+  tft.drawRect(271, 120, 43, 30, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("C", 271 + 21, 135);
+
+  tft.fillRect(222, 155, 92, 30, DARKGRAY);
+  tft.drawRect(222, 155, 92, 30, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("COFNIJ", 222 + 46, 170);
+
+  tft.fillRect(222, 190, 92, 30, GREEN);
+  tft.drawRect(222, 190, 92, 30, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("DODAJ", 222 + 46, 205);
+
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(GREEN);
+  tft.setCursor(8, 226);
+  tft.print("Nazwa opcjonalna (puste = wsp. GPS)");
 }
 
 void wifiTouchUI_handleCoordinatesTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
-  if (y >= 75 && y <= 95 && x >= 130 && x <= 230) {
+  // Nazwa miasta lub przycisk ABC -> klawiatura ekranowa
+  if (y >= 26 && y <= 52 && x >= 65 && x <= 316) {
+    enterCityNameMode(tft);
+    return;
+  }
+
+  // Wybór pola Szer. / Dług.
+  if (y >= 55 && y <= 79 && x >= 65 && x <= 212) {
     editingLatitude = true;
     coordinatesCursorPos = customLatitude.length();
     wifiTouchUI_drawCoordinatesScreen(tft);
     return;
   }
-
-  if (y >= 105 && y <= 125 && x >= 130 && x <= 230) {
+  if (y >= 83 && y <= 107 && x >= 65 && x <= 212) {
     editingLatitude = false;
     coordinatesCursorPos = customLongitude.length();
     wifiTouchUI_drawCoordinatesScreen(tft);
     return;
   }
-
-  if (y >= 80 && y <= 125 && x >= 250 && x <= 310) {
+  if (y >= 56 && y <= 106 && x >= 254 && x <= 316) {
     editingLatitude = !editingLatitude;
-    String& currentField = editingLatitude ? customLatitude : customLongitude;
-    coordinatesCursorPos = currentField.length();
+    coordinatesCursorPos = editingLatitude ? customLatitude.length() : customLongitude.length();
     wifiTouchUI_drawCoordinatesScreen(tft);
     return;
   }
 
   String& currentField = editingLatitude ? customLatitude : customLongitude;
+  const int startX = 6;
+  const int keyW = 38;
+  const int gap = 4;
 
-  int keyW = 28;
-  int gap = 4;
-  int startX = 5;
-
-  auto getCol = [&](int tx) -> int {
-    if (tx < startX) return -1;
-    return (tx - startX) / (keyW + gap);
+  auto appendChar = [&](char c) {
+    if (currentField.length() >= 10) return;
+    if (c == '-' && currentField.length() > 0) return;
+    if (c == '.' && currentField.indexOf('.') >= 0) return;
+    currentField += c;
+    coordinatesCursorPos = currentField.length();
+    wifiTouchUI_drawCoordinatesScreen(tft);
   };
 
-  if (y >= 140 && y <= 165) {
-    int col = getCol(x);
-    if (col >= 0 && col <= 2 && x <= startX + col * (keyW + gap) + keyW) {
-      currentField += String(col + 1);
-      coordinatesCursorPos = currentField.length();
-      wifiTouchUI_drawCoordinatesScreen(tft);
+  // Wiersz 1 (y: 120..150)
+  if (y >= 120 && y <= 150) {
+    if (x >= startX && x < startX + 5 * (keyW + gap)) {
+      int col = (x - startX) / (keyW + gap);
+      if (col >= 0 && col < 5 && x <= startX + col * (keyW + gap) + keyW) {
+        appendChar('1' + col);
+      }
       return;
     }
-    if (x >= 245 && x <= 315) {
+    if (x >= 222 && x <= 267) { // DEL
+      if (currentField.length() > 0) {
+        currentField.remove(currentField.length() - 1);
+        coordinatesCursorPos = currentField.length();
+        wifiTouchUI_drawCoordinatesScreen(tft);
+      }
+      return;
+    }
+    if (x >= 271 && x <= 315) { // C
       currentField = "";
       coordinatesCursorPos = 0;
       wifiTouchUI_drawCoordinatesScreen(tft);
       return;
     }
-  } else if (y >= 170 && y <= 195) {
-    int col = getCol(x);
-    if (col >= 0 && col <= 3 && x <= startX + col * (keyW + gap) + keyW) {
-      if (col == 3) currentField += "0";
-      else currentField += String(col + 4);
-      coordinatesCursorPos = currentField.length();
-      wifiTouchUI_drawCoordinatesScreen(tft);
+  }
+
+  // Wiersz 2 (y: 155..185)
+  if (y >= 155 && y <= 185) {
+    if (x >= startX && x < startX + 5 * (keyW + gap)) {
+      int col = (x - startX) / (keyW + gap);
+      if (col >= 0 && col < 5 && x <= startX + col * (keyW + gap) + keyW) {
+        appendChar(col == 4 ? '0' : ('6' + col));
+      }
       return;
     }
-    if (x >= 175 && x <= 240) {
-      tft.fillRect(175, 170, 65, 25, YELLOW);
-      delay(200);
+    if (x >= 222 && x <= 315) { // COFNIJ
       currentState = STATE_SELECT_LOCATION;
       wifiTouchUI_drawLocationScreen(tft);
       return;
     }
-    if (x >= 245 && x <= 315) {
-      tft.fillRect(245, 170, 70, 25, YELLOW);
-      delay(200);
+  }
+
+  // Wiersz 3 (y: 190..220)
+  if (y >= 190 && y <= 220) {
+    if (x >= startX && x <= startX + keyW) {
+      appendChar('.');
+      return;
+    }
+    if (x >= startX + keyW + gap && x <= startX + 2 * keyW + gap) {
+      appendChar('-');
+      return;
+    }
+    if (x >= 222 && x <= 315) { // DODAJ
+      float lat = 0.0f;
+      float lon = 0.0f;
+      if (!parseValidCoordinate(customLatitude, -90.0f, 90.0f, lat) ||
+          !parseValidCoordinate(customLongitude, -180.0f, 180.0f, lon)) {
+        tft.fillRect(6, 4, 308, 22, RED);
+        tft.setTextDatum(MC_DATUM);
+        tft.setTextColor(WHITE);
+        tft.setTextSize(1);
+        tft.drawString("Nieprawidlowe wspolrzedne GPS!", 160, 15);
+        tft.setTextDatum(TL_DATUM);
+        delay(1200);
+        wifiTouchUI_drawCoordinatesScreen(tft);
+        return;
+      }
+
+      String finalName = customCityName;
+      finalName.trim();
+      if (finalName.length() == 0) {
+        const char latHem = (lat >= 0.0f) ? 'N' : 'S';
+        const char lonHem = (lon >= 0.0f) ? 'E' : 'W';
+        finalName = String("GPS ") + String(fabs(lat), 2) + latHem + "," + String(fabs(lon), 2) + lonHem;
+      }
+
+      String err;
+      if (!locationManager.addCustomCity(finalName, lat, lon, err)) {
+        tft.fillRect(6, 4, 308, 22, RED);
+        tft.setTextDatum(MC_DATUM);
+        tft.setTextColor(WHITE);
+        tft.setTextSize(1);
+        tft.drawString(err, 160, 15);
+        tft.setTextDatum(TL_DATUM);
+        delay(1200);
+        wifiTouchUI_drawCoordinatesScreen(tft);
+        return;
+      }
+
+      CustomCityEntry tmp;
+      strncpy(tmp.name, finalName.c_str(), sizeof(tmp.name) - 1);
+      tmp.name[sizeof(tmp.name) - 1] = '\0';
+      tmp.latitude = lat;
+      tmp.longitude = lon;
+      triggerWeatherRefreshForNewLocation(locationManager.makeCustomWeatherLocation(tmp));
+
+      tft.fillRect(222, 190, 92, 30, YELLOW);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(BLACK);
+      tft.setTextSize(1);
+      tft.drawString("DODANO!", 222 + 46, 205);
+      tft.setTextDatum(TL_DATUM);
+      delay(300);
+
+      currentMenuState = MENU_MAIN;
+      int total = locationManager.getVisibleMainMenuCount();
+      currentLocationIndex = 0;
+      for (int i = 0; i < total; i++) {
+        CityMenuEntry e = locationManager.getVisibleMainMenuEntry(i);
+        if (e.isCustom && e.label.equalsIgnoreCase(finalName)) {
+          currentLocationIndex = i;
+          break;
+        }
+      }
       currentState = STATE_SELECT_LOCATION;
       wifiTouchUI_drawLocationScreen(tft);
       return;
     }
-  } else if (y >= 200 && y <= 225) {
-    int col = getCol(x);
-    if (col >= 0 && col <= 2 && x <= startX + col * (keyW + gap) + keyW) {
-      currentField += String(col + 7);
-      coordinatesCursorPos = currentField.length();
+  }
+}
+
+// ===== City name QWERTY keyboard =====
+
+void wifiTouchUI_drawCityNameScreen(TFT_eSPI& tft) {
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 4);
+  tft.print("NAZWA MIASTA");
+
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextColor(GRAY);
+  tft.setTextSize(1);
+  tft.drawString(String(customCityName.length()) + "/20", 310, 13);
+
+  // Pole tekstowe
+  tft.fillRect(10, 32, 300, 28, DARK_BLUE);
+  tft.drawRect(10, 32, 300, 28, WHITE);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(WHITE);
+  tft.setTextSize(2);
+  tft.drawString(customCityName + "_", 16, 46);
+
+  // Klawisze 4x12
+  const int startX = 4;
+  const int startY = 72;
+  const int keyW = 25;
+  const int keyH = 30;
+  const int gap = 1;
+
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(1);
+  for (int row = 0; row < 4; row++) {
+    for (int col = 0; col < 12; col++) {
+      int kx = startX + col * (keyW + gap);
+      int ky = startY + row * (keyH + gap);
+
+      tft.fillRect(kx, ky, keyW, keyH, DARKGRAY);
+      tft.drawRect(kx, ky, keyW, keyH, WHITE);
+
+      String lbl = String(CITY_KEYS[row][col]);
+      if (cityNameCaps && lbl.length() == 1 && lbl[0] >= 'a' && lbl[0] <= 'z') {
+        lbl.toUpperCase();
+      }
+      tft.setTextColor(WHITE);
+      tft.drawString(lbl, kx + keyW / 2, ky + keyH / 2);
+    }
+  }
+
+  // Dolny pasek (y: 200..232)
+  tft.fillRect(4, 200, 58, 32, cityNameCaps ? BLUE : DARKGRAY);
+  tft.drawRect(4, 200, 58, 32, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("CAPS", 4 + 29, 216);
+
+  tft.fillRect(66, 200, 72, 32, DARKGRAY);
+  tft.drawRect(66, 200, 72, 32, WHITE);
+  tft.drawString("SPACJA", 66 + 36, 216);
+
+  tft.fillRect(142, 200, 50, 32, ORANGE);
+  tft.drawRect(142, 200, 50, 32, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("DEL", 142 + 25, 216);
+
+  tft.fillRect(196, 200, 62, 32, GREEN);
+  tft.drawRect(196, 200, 62, 32, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("OK", 196 + 31, 216);
+
+  tft.fillRect(262, 200, 54, 32, RED);
+  tft.drawRect(262, 200, 54, 32, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("ANULUJ", 262 + 27, 216);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_handleCityNameTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  const int startX = 4;
+  const int startY = 72;
+  const int keyW = 25;
+  const int keyH = 30;
+  const int gap = 1;
+
+  // Siatka klawiszy 4x12
+  if (y >= startY && y < startY + 4 * (keyH + gap) && x >= startX && x < startX + 12 * (keyW + gap)) {
+    int row = (y - startY) / (keyH + gap);
+    int col = (x - startX) / (keyW + gap);
+    if (row >= 0 && row < 4 && col >= 0 && col < 12 && customCityName.length() < 20) {
+      String ch = String(CITY_KEYS[row][col]);
+      bool isLetter = (ch.length() == 1 && ch[0] >= 'a' && ch[0] <= 'z');
+      if (cityNameCaps && isLetter) {
+        ch.toUpperCase();
+      }
+      if (customCityName.length() == 0 && cityNameCaps && isLetter) {
+        cityNameCaps = false; // auto-przełączenie na małe litery po pierwszej dużej literze
+      }
+      customCityName += ch;
+      wifiTouchUI_drawCityNameScreen(tft);
+    }
+    return;
+  }
+
+  // Dolne przyciski (y: 198..236)
+  if (y >= 198 && y <= 236) {
+    if (x >= 4 && x <= 62) { // CAPS
+      cityNameCaps = !cityNameCaps;
+      wifiTouchUI_drawCityNameScreen(tft);
+      return;
+    }
+    if (x >= 66 && x <= 138) { // SPACJA
+      if (customCityName.length() > 0 && customCityName.length() < 20) {
+        customCityName += " ";
+        wifiTouchUI_drawCityNameScreen(tft);
+      }
+      return;
+    }
+    if (x >= 142 && x <= 192) { // DEL
+      if (customCityName.length() > 0) {
+        customCityName.remove(customCityName.length() - 1);
+        wifiTouchUI_drawCityNameScreen(tft);
+      }
+      return;
+    }
+    if (x >= 196 && x <= 258) { // OK
+      customCityName.trim();
+      currentState = STATE_ENTER_COORDINATES;
       wifiTouchUI_drawCoordinatesScreen(tft);
       return;
     }
-    if (x >= startX + 3 * (keyW + gap) && x <= startX + 3 * (keyW + gap) + keyW) {
-      currentField += ".";
-      coordinatesCursorPos = currentField.length();
+    if (x >= 262 && x <= 316) { // ANULUJ
+      customCityName = customCityNameBackup;
+      currentState = STATE_ENTER_COORDINATES;
       wifiTouchUI_drawCoordinatesScreen(tft);
-      return;
-    }
-    if (x >= startX + 4 * (keyW + gap) && x <= startX + 4 * (keyW + gap) + keyW) {
-      currentField += "-";
-      coordinatesCursorPos = currentField.length();
-      wifiTouchUI_drawCoordinatesScreen(tft);
-      return;
-    }
-
-    if (x >= 175 && x <= 240) {
-      tft.fillRect(175, 200, 65, 25, YELLOW);
-      delay(200);
-      wifiTouchUI_drawCoordinatesScreen(tft);
-      return;
-    }
-    if (x >= 245 && x <= 315) {
-      tft.fillRect(245, 200, 70, 25, YELLOW);
-      delay(200);
-
-      double lat = customLatitude.toDouble();
-      double lon = customLongitude.toDouble();
-
-      WeatherLocation customLoc;
-      const char latHem = (lat >= 0.0) ? 'N' : 'S';
-      const char lonHem = (lon >= 0.0) ? 'E' : 'W';
-      const double latAbs = fabs(lat);
-      const double lonAbs = fabs(lon);
-      customLoc.displayName = String("GPS ") + String(latAbs, 4) + latHem + ", " + String(lonAbs, 4) + lonHem;
-      customLoc.latitude = lat;
-      customLoc.longitude = lon;
-
-      locationManager.setLocation(customLoc);
-      isLocationSavePending = true;
-
-      weather.isValid = false;
-      weeklyForecast.isValid = false;
-      forecast.isValid = false;
-
-      extern unsigned long lastWeatherCheckGlobal;
-      extern unsigned long lastForecastCheckGlobal;
-      extern unsigned long lastWeeklyUpdate;
-      extern bool weatherErrorModeGlobal;
-      extern bool forecastErrorModeGlobal;
-      extern bool weeklyErrorModeGlobal;
-
-      weatherErrorModeGlobal = true;
-      forecastErrorModeGlobal = true;
-      weeklyErrorModeGlobal = true;
-      lastWeatherCheckGlobal = millis() - 20000;
-      lastForecastCheckGlobal = millis() - 20000;
-      lastWeeklyUpdate = millis() - 15000000;
-
-      extern bool isWeatherRefreshInProgress;
-      extern unsigned long weatherRefreshStartMs;
-      isWeatherRefreshInProgress = true;
-      weatherRefreshStartMs = millis();
-      extern unsigned long weatherRefreshTimeoutMs;
-      weatherRefreshTimeoutMs = 10000UL;
-
-      currentState = STATE_SELECT_LOCATION;
-      wifiTouchUI_drawLocationScreen(tft);
       return;
     }
   }
@@ -1791,7 +2135,11 @@ void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft) {
     wifiTouchUI_handleScreenSelectionTouch(x, y, tft);
     return;
   }
-  
+
+  if (currentState == STATE_ENTER_CITY_NAME) {
+    wifiTouchUI_handleCityNameTouch(x, y, tft);
+    return;
+  }
 
   if (currentState == STATE_CONFIG_MODE) {
 
@@ -2005,7 +2353,7 @@ if (y >= 0 && y <= 38 && x >= 268 && x <= 318) {
           extern unsigned long weatherRefreshTimeoutMs;
           isWeatherRefreshInProgress = true;
           weatherRefreshStartMs = millis();
-          weatherRefreshTimeoutMs = 5000UL;
+          weatherRefreshTimeoutMs = 8000UL;
 
           extern ScreenManager& getScreenManager();
           getScreenManager().resetScreenTimer();
