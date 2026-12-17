@@ -479,7 +479,7 @@ void wifiTouchUI_drawSettingsMenuScreen(TFT_eSPI& tft) {
   }
   y += itemH + gap;
 
-  // 2. AKTYWNE EKRANY (przygotowane pod Krok 2)
+  // 2. AKTYWNE EKRANY
   tft.fillRect(itemX, y, itemW, itemH, DARKGRAY);
   tft.drawRect(itemX, y, itemW, itemH, WHITE);
   tft.setTextDatum(ML_DATUM);
@@ -489,8 +489,9 @@ void wifiTouchUI_drawSettingsMenuScreen(TFT_eSPI& tft) {
 
   tft.setTextDatum(MR_DATUM);
   tft.setTextSize(1);
-  tft.setTextColor(TFT_LIGHTGREY);
-  tft.drawString("Krok 2", itemX + itemW - 10, y + itemH / 2);
+  tft.setTextColor(GREEN);
+  String scrCountLabel = String(getScreenManager().getEnabledScreensCount()) + "/" + String(TOTAL_SCREEN_COUNT);
+  tft.drawString(scrCountLabel, itemX + itemW - 10, y + itemH / 2);
   y += itemH + gap;
 
   // 3. KALIBRACJA DOTYKU
@@ -531,8 +532,11 @@ void wifiTouchUI_handleSettingsMenuTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
     return;
   }
 
-  // 2. Wybór ekranów (y: 90..132) -> podepniemy w Kroku 2
+  // 2. Wybór ekranów (y: 90..132)
   if (y >= 90 && y <= 132) {
+    tft.fillRect(12, 90, 296, 42, YELLOW);
+    delay(120);
+    enterScreenSelectionMode(tft);
     return;
   }
 
@@ -1472,6 +1476,174 @@ void wifiTouchUI_handleKeyboardTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
   }
 }
 
+// ===== Screen selection submenu =====
+
+static uint8_t tempScreenMask = ALL_SCREENS_MASK;
+static bool tempScreenMaskInitialized = false;
+
+static const char* SCREEN_LABELS[TOTAL_SCREEN_COUNT] = {
+  "Pogoda i zegar",
+  "Prognoza godzinowa",
+  "Prognoza 5-dniowa",
+  "Czujniki lokalne",
+  "Wykres cisnienia",
+  "Zdjecia NASA"
+};
+
+static void getScreenRowLayout(int& startY, int& rowStep, int& rowH, int& textSize) {
+  if (TOTAL_SCREEN_COUNT <= 6) {
+    startY = 32;
+    rowStep = 26;
+    rowH = 23;
+    textSize = 2;
+  } else if (TOTAL_SCREEN_COUNT == 7) {
+    startY = 30;
+    rowStep = 23;
+    rowH = 20;
+    textSize = 2;
+  } else {
+    startY = 28;
+    rowStep = 20;
+    rowH = 18;
+    textSize = 1;
+  }
+}
+
+void wifiTouchUI_drawScreenSelectionScreen(TFT_eSPI& tft) {
+  if (!tempScreenMaskInitialized) {
+    tempScreenMask = getScreenManager().getEnabledScreensMask();
+    tempScreenMaskInitialized = true;
+  }
+
+  tft.fillScreen(BLACK);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(10, 6);
+  tft.println("WYBOR EKRANOW");
+
+  tft.setTextColor(GRAY);
+  tft.setTextSize(1);
+  tft.setCursor(220, 12);
+  tft.print("Min. 1 aktywny");
+
+  int startY, rowStep, rowH, textSize;
+  getScreenRowLayout(startY, rowStep, rowH, textSize);
+
+  const int rowX = 12;
+  const int rowW = 296;
+  const int boxSize = rowH - 6;
+
+  for (int i = 0; i < TOTAL_SCREEN_COUNT; i++) {
+    int y = startY + i * rowStep;
+    bool enabled = (tempScreenMask & (1U << i)) != 0;
+
+    tft.fillRect(rowX, y, rowW, rowH, enabled ? 0x0924 : BLACK);
+    tft.drawRect(rowX, y, rowW, rowH, enabled ? GREEN : DARKGRAY);
+
+    // Checkbox
+    tft.fillRect(rowX + 5, y + 3, boxSize, boxSize, enabled ? GREEN : BLACK);
+    tft.drawRect(rowX + 5, y + 3, boxSize, boxSize, WHITE);
+    if (enabled) {
+      tft.setTextColor(BLACK);
+      tft.setTextSize(textSize);
+      tft.setTextDatum(MC_DATUM);
+      tft.drawString("X", rowX + 5 + boxSize / 2, y + 3 + boxSize / 2);
+    }
+
+    // Nazwa ekranu
+    const char* label = (SCREEN_LABELS[i] != nullptr) ? SCREEN_LABELS[i] : "Ekran";
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(enabled ? WHITE : GRAY);
+    tft.setTextSize(textSize);
+    tft.drawString(label, rowX + 12 + boxSize, y + rowH / 2);
+  }
+
+  // Dolne przyciski: ZAPISZ i POWROT (y: 194..234)
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextSize(2);
+
+  tft.fillRect(10, 194, 140, 40, GREEN);
+  tft.drawRect(10, 194, 140, 40, WHITE);
+  tft.setTextColor(BLACK);
+  tft.drawString("ZAPISZ", 80, 214);
+
+  tft.fillRect(170, 194, 140, 40, RED);
+  tft.drawRect(170, 194, 140, 40, WHITE);
+  tft.setTextColor(WHITE);
+  tft.drawString("POWROT", 240, 214);
+
+  tft.setTextDatum(TL_DATUM);
+}
+
+void wifiTouchUI_handleScreenSelectionTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
+  if (!tempScreenMaskInitialized) {
+    tempScreenMask = getScreenManager().getEnabledScreensMask();
+    tempScreenMaskInitialized = true;
+  }
+
+  int startY, rowStep, rowH, textSize;
+  getScreenRowLayout(startY, rowStep, rowH, textSize);
+  int listBottomY = startY + TOTAL_SCREEN_COUNT * rowStep;
+
+  // 1. Kliknięcie w wiersz listy ekranów
+  if (x >= 10 && x <= 310 && y >= startY && y <= listBottomY) {
+    int idx = (y - startY) / rowStep;
+    if (idx >= 0 && idx < TOTAL_SCREEN_COUNT) {
+      uint8_t bit = static_cast<uint8_t>(1U << idx);
+      if (tempScreenMask & bit) {
+        uint8_t nextMask = tempScreenMask & ~bit;
+        if (nextMask == 0) {
+          tft.fillRect(10, 4, 300, 22, RED);
+          tft.setTextColor(WHITE);
+          tft.setTextSize(1);
+          tft.setTextDatum(MC_DATUM);
+          tft.drawString("Minimum 1 ekran musi byc aktywny!", 160, 15);
+          tft.setTextDatum(TL_DATUM);
+          delay(700);
+          wifiTouchUI_drawScreenSelectionScreen(tft);
+          return;
+        }
+        tempScreenMask = nextMask;
+      } else {
+        tempScreenMask |= bit;
+      }
+      wifiTouchUI_drawScreenSelectionScreen(tft);
+    }
+    return;
+  }
+
+  // 2. Dolne przyciski ZAPISZ / POWROT (y: 194..234)
+  if (y >= 194 && y <= 235) {
+    // ZAPISZ
+    if (x >= 10 && x <= 150) {
+      getScreenManager().saveScreenSettings(tempScreenMask);
+      tempScreenMaskInitialized = false;
+
+      tft.fillRect(10, 194, 140, 40, YELLOW);
+      tft.setTextColor(BLACK);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextSize(2);
+      tft.drawString("ZAPISANO", 80, 214);
+      tft.setTextDatum(TL_DATUM);
+      delay(250);
+
+      currentState = STATE_SETTINGS_MENU;
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+
+    // POWROT (odrzuca niezapisane zmiany)
+    if (x >= 170 && x <= 310) {
+      tempScreenMaskInitialized = false;
+      currentState = STATE_SETTINGS_MENU;
+      wifiTouchUI_drawSettingsMenuScreen(tft);
+      return;
+    }
+  }
+}
+
+
 void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft) {
   if (currentState == STATE_SCAN_NETWORKS) {
     tft.fillCircle(x, y, 5, YELLOW);
@@ -1614,6 +1786,12 @@ void wifiTouchUI_handleTouchInput(int16_t x, int16_t y, TFT_eSPI& tft) {
     wifiTouchUI_handleBrightnessTouch(x, y, tft);
     return;
   }
+
+  if (currentState == STATE_SCREEN_SELECTION) {
+    wifiTouchUI_handleScreenSelectionTouch(x, y, tft);
+    return;
+  }
+  
 
   if (currentState == STATE_CONFIG_MODE) {
 

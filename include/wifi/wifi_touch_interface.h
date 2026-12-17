@@ -20,7 +20,8 @@ enum WiFiState {
   STATE_SELECT_LOCATION = 6,
   STATE_ENTER_COORDINATES = 7,
   STATE_SETTINGS_MENU = 8,
-  STATE_BRIGHTNESS_SETTINGS = 9
+  STATE_BRIGHTNESS_SETTINGS = 9,
+  STATE_SCREEN_SELECTION = 10
 };
 
 // --- KOLORY ---
@@ -87,5 +88,6 @@ void handleConfigModeTimeout();
 
 void enterSettingsMenuMode(TFT_eSPI& tft);
 void enterBrightnessSettingsMode(TFT_eSPI& tft);
+void enterScreenSelectionMode(TFT_eSPI& tft);
 
 #endif

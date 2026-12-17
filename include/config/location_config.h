@@ -3,6 +3,9 @@
 
 #include <Arduino.h>
 
+#define MAX_CUSTOM_CITIES    15
+#define BUILTIN_CITIES_COUNT 4  // 0:Szczecin, 1:Poznan, 2:Zlocieniec, 3:Katowice
+
 // Struktura dla predefiniowanych lokalizacji
 struct WeatherLocation {
     String cityName;

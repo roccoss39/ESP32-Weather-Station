@@ -230,7 +230,8 @@ bool isWiFiConfigActive() {
           currentState == STATE_SELECT_LOCATION ||
           currentState == STATE_ENTER_COORDINATES ||
           currentState == STATE_SETTINGS_MENU ||
-          currentState == STATE_BRIGHTNESS_SETTINGS);
+          currentState == STATE_BRIGHTNESS_SETTINGS ||
+          currentState == STATE_SCREEN_SELECTION);
 }
 
 void exitWiFiConfigMode() {
@@ -769,4 +770,10 @@ void enterBrightnessSettingsMode(TFT_eSPI& tft) {
   Serial.println("Entering BRIGHTNESS SETTINGS MODE");
   currentState = STATE_BRIGHTNESS_SETTINGS;
   wifiTouchUI_drawBrightnessScreen(tft);
+}
+
+void enterScreenSelectionMode(TFT_eSPI& tft) {
+  Serial.println("Entering SCREEN SELECTION MODE");
+  currentState = STATE_SCREEN_SELECTION;
+  wifiTouchUI_drawScreenSelectionScreen(tft);
 }

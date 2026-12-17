@@ -4,9 +4,14 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include "config/timing_config.h" 
+#include <Preferences.h>
 
 #define TEST_MODE 0
 #define TEST_SCREEN SCREEN_CURRENT_WEATHER
+
+#define TOTAL_SCREEN_COUNT 6
+static_assert(TOTAL_SCREEN_COUNT >= 1 && TOTAL_SCREEN_COUNT <= 8, "Maska uint8_t obsluguje maksymalnie 8 ekranow");
+#define ALL_SCREENS_MASK static_cast<uint8_t>((1U << TOTAL_SCREEN_COUNT) - 1U)
 
 extern bool isOfflineMode;
 
@@ -26,31 +31,103 @@ private:
     unsigned long lastScreenSwitch = 0;
     static const unsigned long SCREEN_SWITCH_INTERVAL = SCREEN_SWITCH_INTERVAL_; 
 
+    uint8_t enabledScreensMask = ALL_SCREENS_MASK;
+
+    uint8_t sanitizeMask(uint8_t mask) const {
+        mask &= ALL_SCREENS_MASK;
+        return (mask == 0) ? ALL_SCREENS_MASK : mask;
+    }
+
 public:
     ScreenManager() {
         lastScreenSwitch = millis();
+        enabledScreensMask = ALL_SCREENS_MASK;
         Serial.println("📱 ScreenManager initialized");
     }
     
+    // --- ZARZĄDZANIE AKTYWNYMI EKRANAMI (NVS - odporne na OTA) ---
+    void loadScreenSettings() {
+        Preferences prefs;
+        prefs.begin("settings", true);
+        enabledScreensMask = sanitizeMask(prefs.getUChar("scr_mask", ALL_SCREENS_MASK));
+        prefs.end();
+
+        if (!isScreenEnabled(currentScreen)) {
+            currentScreen = getFirstEnabledScreen();
+        }
+        Serial.printf("📱 [SCREENS] NVS loaded mask: 0x%02X (%d/%d aktywnych)\n",
+                      enabledScreensMask, getEnabledScreensCount(), TOTAL_SCREEN_COUNT);
+    }
+
+    void saveScreenSettings(uint8_t mask) {
+        enabledScreensMask = sanitizeMask(mask);
+
+        Preferences prefs;
+        prefs.begin("settings", false);
+        prefs.putUChar("scr_mask", enabledScreensMask);
+        prefs.end();
+
+        if (!isScreenEnabled(currentScreen)) {
+            currentScreen = getFirstEnabledScreen();
+        }
+        Serial.printf("💾 [SCREENS] NVS saved mask: 0x%02X (%d/%d aktywnych)\n",
+                      enabledScreensMask, getEnabledScreensCount(), TOTAL_SCREEN_COUNT);
+    }
+
+
+
+    bool isScreenEnabled(ScreenType screen) const {
+        int idx = static_cast<int>(screen);
+        if (idx < 0 || idx >= TOTAL_SCREEN_COUNT) return false;
+        return (enabledScreensMask & (1U << idx)) != 0;
+    }
+
+
     // --- GETTERY ---
     ScreenType getCurrentScreen() const { return currentScreen; }
     unsigned long getLastSwitch() const { return lastScreenSwitch; }
     unsigned long getSwitchInterval() const { return SCREEN_SWITCH_INTERVAL; }
-    
+    uint8_t getEnabledScreensMask() const {
+        return enabledScreensMask;
+    }
+    int getEnabledScreensCount() const {
+        int count = 0;
+        for (int i = 0; i < TOTAL_SCREEN_COUNT; i++) {
+            if (enabledScreensMask & (1U << i)) count++;
+        }
+        return count;
+    }
+
+    ScreenType getFirstEnabledScreen() const {
+        for (int i = 0; i < TOTAL_SCREEN_COUNT; i++) {
+            if (enabledScreensMask & (1U << i)) {
+                return static_cast<ScreenType>(i);
+            }
+        }
+        return SCREEN_CURRENT_WEATHER;
+    }
+
     // --- SETTERS  ---
     
     void setCurrentScreen(ScreenType screen) { 
         if (isOfflineMode) {
-            // W trybie Offline pozwalamy tylko na SENSORY lub OBRAZEK
-            if (screen == SCREEN_LOCAL_SENSORS || screen == SCREEN_IMAGE) {
-                currentScreen = screen;
+            bool sensorsEn = isScreenEnabled(SCREEN_LOCAL_SENSORS);
+            bool imageEn   = isScreenEnabled(SCREEN_IMAGE);
+
+            if (screen == SCREEN_LOCAL_SENSORS && sensorsEn) {
+                currentScreen = SCREEN_LOCAL_SENSORS;
+            } else if (screen == SCREEN_IMAGE && imageEn) {
+                currentScreen = SCREEN_IMAGE;
+            } else if (sensorsEn) {
+                currentScreen = SCREEN_LOCAL_SENSORS;
+            } else if (imageEn) {
+                currentScreen = SCREEN_IMAGE;
             } else {
-                // Każda inna prośba (pogoda) przekierowywana na sensory
                 Serial.println("⛔ Offline Mode: Wymuszono SENSORS zamiast ekranu internetowego");
                 currentScreen = SCREEN_LOCAL_SENSORS;
             }
         } else {
-            currentScreen = screen; 
+            currentScreen = isScreenEnabled(screen) ? screen : getFirstEnabledScreen();
         }
         lastScreenSwitch = millis();
     }
@@ -94,23 +171,17 @@ public:
         ScreenType previousScreen = currentScreen;
         lastScreenSwitch = millis();
 
-        // 1. LOGIKA DLA TRYBU OFFLINE (Pętla: Sensory <-> Obrazek)
+        // 1. LOGIKA DLA TRYBU OFFLINE
         if (isOfflineMode) {
-            if (currentScreen == SCREEN_LOCAL_SENSORS) {
-                // Jeśli są sensory -> idź do obrazka
+            bool sensorsEn = isScreenEnabled(SCREEN_LOCAL_SENSORS);
+            bool imageEn   = isScreenEnabled(SCREEN_IMAGE);
+
+            if (sensorsEn && imageEn) {
+                currentScreen = (currentScreen == SCREEN_LOCAL_SENSORS) ? SCREEN_IMAGE : SCREEN_LOCAL_SENSORS;
+            } else if (imageEn) {
                 currentScreen = SCREEN_IMAGE;
-                Serial.println("📱 Offline Rotacja: SENSORS → IMAGE");
-            } 
-            else if (currentScreen == SCREEN_IMAGE) {
-                // Jeśli jest obrazek -> wróć do sensorów
+            } else {
                 currentScreen = SCREEN_LOCAL_SENSORS;
-                Serial.println("📱 Offline Rotacja: IMAGE → SENSORS");
-            } 
-            else {
-                // Jeśli jesteśmy na jakimś "zakazanym" ekranie (np. tuż po utracie WiFi)
-                // Ustawiamy bezpieczny start
-                currentScreen = SCREEN_LOCAL_SENSORS;
-                Serial.println("📱 Offline Start: → SENSORS");
             }
             return previousScreen;
         }
@@ -121,31 +192,17 @@ public:
             return previousScreen;
         }
 
-        // 3. NORMALNA ROTACJA ONLINE (Pełna pętla)
-        switch(currentScreen) {
-            case SCREEN_CURRENT_WEATHER:
-                currentScreen = SCREEN_FORECAST;
-                break;
-            case SCREEN_FORECAST:
-                currentScreen = SCREEN_WEEKLY;
-                break;
-            case SCREEN_WEEKLY:
-                currentScreen = SCREEN_LOCAL_SENSORS;
-                break;
-            case SCREEN_LOCAL_SENSORS:
-                currentScreen = SCREEN_PRESSURE;
-                break;
-            case SCREEN_PRESSURE:
-                currentScreen = SCREEN_IMAGE;
-                break;
-            case SCREEN_IMAGE:
-                currentScreen = SCREEN_CURRENT_WEATHER;
-                break;
-                
-            default:
-                currentScreen = SCREEN_CURRENT_WEATHER;
-                break;
+        // 3. NORMALNA ROTACJA ONLINE (tylko aktywne ekrany z maski)
+        int startIdx = static_cast<int>(currentScreen);
+        for (int step = 1; step <= TOTAL_SCREEN_COUNT; step++) {
+            ScreenType candidate = static_cast<ScreenType>((startIdx + step) % TOTAL_SCREEN_COUNT);
+            if (isScreenEnabled(candidate)) {
+                currentScreen = candidate;
+                return previousScreen;
+            }
         }
+
+        currentScreen = getFirstEnabledScreen();
         return previousScreen;
     }
     
@@ -158,16 +215,20 @@ public:
     
     void renderCurrentScreen(TFT_eSPI& tft) {
         tft.fillScreen(TFT_BLACK); 
-        resetCacheForScreen(currentScreen);
         
-        // Zabezpieczenie przed renderowaniem "zakazanych" ekranów w offline
         if (isOfflineMode) {
-             if (currentScreen != SCREEN_LOCAL_SENSORS && currentScreen != SCREEN_IMAGE) {
-                 currentScreen = SCREEN_LOCAL_SENSORS;
-             }
+            bool sensorsEn = isScreenEnabled(SCREEN_LOCAL_SENSORS);
+            bool imageEn   = isScreenEnabled(SCREEN_IMAGE);
+            if (currentScreen != SCREEN_LOCAL_SENSORS && currentScreen != SCREEN_IMAGE) {
+                currentScreen = (!sensorsEn && imageEn) ? SCREEN_IMAGE : SCREEN_LOCAL_SENSORS;
+            }
+        } else if (!isScreenEnabled(currentScreen)) {
+            currentScreen = getFirstEnabledScreen();
         }
 
         if (TEST_MODE == 1) currentScreen = TEST_SCREEN;
+
+        resetCacheForScreen(currentScreen);
 
         switch(currentScreen) {
             case SCREEN_CURRENT_WEATHER: renderWeatherScreen(tft); break;
@@ -184,12 +245,13 @@ public:
     }
     
     void switchToScreen(ScreenType screen, TFT_eSPI& tft) {
-        // Zabezpieczenie manualnego przełączania w offline
         if (isOfflineMode) {
             if (screen != SCREEN_LOCAL_SENSORS && screen != SCREEN_IMAGE) {
-                 Serial.println("⛔ Offline Mode: Próba wejścia na ekran internetowy zablokowana.");
-                 return; 
+                Serial.println("⛔ Offline Mode: Próba wejścia na ekran internetowy zablokowana.");
+                return; 
             }
+        } else if (!isScreenEnabled(screen)) {
+            return;
         }
 
         if (currentScreen == screen) return;
@@ -219,7 +281,7 @@ public:
             case SCREEN_WEEKLY: break;
             case SCREEN_IMAGE: break;
             case SCREEN_PRESSURE: break;
-            
+            default: break;
         }
     }
     

@@ -30,3 +30,6 @@ void wifiTouchUI_handleSettingsMenuTouch(int16_t x, int16_t y, TFT_eSPI& tft);
 
 void wifiTouchUI_drawBrightnessScreen(TFT_eSPI& tft);
 void wifiTouchUI_handleBrightnessTouch(int16_t x, int16_t y, TFT_eSPI& tft);
+
+void wifiTouchUI_drawScreenSelectionScreen(TFT_eSPI& tft);
+void wifiTouchUI_handleScreenSelectionTouch(int16_t x, int16_t y, TFT_eSPI& tft);

@@ -398,6 +398,8 @@ void setup() {
   
   tft.fillScreen(COLOR_BACKGROUND); 
 
+  getScreenManager().loadScreenSettings();
+
   if (isOfflineMode) {
     extern ScreenManager& getScreenManager();
     getScreenManager().setCurrentScreen(SCREEN_LOCAL_SENSORS);
@@ -598,6 +600,7 @@ void loop() {
     }
   }
 
+  
   if (!isWiFiLost() || isOfflineMode) { // ZMIANA: Poprawka sprawdzania na ekranach
     updateScreenManager();
   }
@@ -640,7 +643,7 @@ void loop() {
   } 
 
   // --- ODŚWIEŻANIE ZAWARTOŚCI EKRANU ---
-  static ScreenType previousScreen = SCREEN_IMAGE;
+  static ScreenType previousScreen = static_cast<ScreenType>(255);
   static unsigned long lastDisplayUpdate = 0;
   
   if (!isWiFiLost() || isOfflineMode) {
