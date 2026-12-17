@@ -358,6 +358,8 @@ static void drawGearIcon(TFT_eSPI& tft, int cx, int cy, uint16_t fgColor, uint16
 
 void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
   tft.fillScreen(BLACK);
+  tft.setTextFont(1);
+  tft.setTextDatum(TL_DATUM);
   tft.setTextColor(CYAN);
   tft.setTextSize(2);
   tft.setCursor(10, 8);
@@ -368,9 +370,7 @@ void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
   tft.drawRoundRect(274, 3, 40, 30, 4, WHITE);
   drawGearIcon(tft, 294, 18, WHITE, DARKGRAY);
 
-  tft.setTextDatum(TL_DATUM);
-
-  // Strzałki nawigacji WiFi
+  // Strzałki nawigacji WiFi (pokazują się tylko przy > 5 sieciach)
   if (networkCount > 5) {
     tft.fillRect(275, 50, 40, 35, DARKGRAY);
     tft.setTextColor(WHITE);
@@ -379,34 +379,52 @@ void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
 
     tft.fillRect(275, 110, 40, 35, DARKGRAY);
     tft.drawString("DN", 275 + 20, 110 + 17);
-    tft.setTextDatum(TL_DATUM);
   }
+
+  // Lista sieci WiFi — pośredni rozmiar (Font 2 size 1) lub fallback na Font 1 size 1
+#ifdef LOAD_FONT2
+  tft.setTextFont(2);
+  tft.setTextSize(1);
+#else
+  tft.setTextFont(1);
+  tft.setTextSize(1);
+#endif
 
   int yPos = 35;
   for (int i = 0; i < min(5, networkCount - configNetworkScrollOffset); i++) {
     int netIdx = i + configNetworkScrollOffset;
-    
-    tft.setTextColor(WHITE);
-    tft.setCursor(10, yPos + 5);
+    int rowCenterY = yPos + 12;
 
-    if (networkSecure[netIdx]) tft.print("[*] ");
-    else tft.print("[ ] ");
-
+    String prefix = networkSecure[netIdx] ? "[*] " : "[ ] ";
     String displayName = networkNames[netIdx];
-    if (displayName.length() > 22) displayName = displayName.substring(0, 22) + "...";
-    tft.print(displayName);
 
-    tft.setCursor(240, yPos + 5);
-    tft.print(networkRSSI[netIdx]);
+    const int maxTextW = 220;
+    String fullText = prefix + displayName;
+    if (tft.textWidth(fullText) > maxTextW) {
+      while (displayName.length() > 0 && tft.textWidth(prefix + displayName + "...") > maxTextW) {
+        displayName.remove(displayName.length() - 1);
+      }
+      fullText = prefix + displayName + "...";
+    }
+
+    tft.setTextColor(WHITE);
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString(fullText, 10, rowCenterY);
+
+    tft.setTextColor(WHITE);
+    tft.setTextDatum(MR_DATUM);
+    tft.drawString(String(networkRSSI[netIdx]), 268, rowCenterY);
 
     yPos += 25;
   }
 
+  // Przywróć Font 1 dla dolnych przycisków
   int btnY = 190;
   int btnH = 45;
   int btnW = 75;
   int gap = 3;
 
+  tft.setTextFont(1);
   tft.setTextSize(1);
   tft.setTextDatum(MC_DATUM);
 
@@ -435,126 +453,303 @@ void wifiTouchUI_drawConfigModeScreen(TFT_eSPI& tft) {
   tft.setTextDatum(TL_DATUM);
 }
 
-// ===== Settings submenu (Gear icon) =====
+// ===== Settings submenu (Dark-mode Card UI) =====
+
+static const uint16_t SETTINGS_HEADER_BG    = 0x1082;
+static const uint16_t SETTINGS_CARD_BG      = 0x18E4;
+static const uint16_t SETTINGS_CARD_PRESSED = 0x2967;
+static const uint16_t SETTINGS_BORDER       = 0x31A7;
+static const uint16_t SETTINGS_BACK_BG      = 0x2126;
+static const uint16_t SETTINGS_BACK_BORDER  = 0x4A69;
+static const uint16_t SETTINGS_TEXT_MUTED   = 0x9CD3;
+
+static const uint16_t SETTINGS_AMBER_BG     = 0x4140;
+static const uint16_t SETTINGS_AMBER_FG     = 0xFEC0;
+static const uint16_t SETTINGS_CYAN_BG      = 0x0249;
+static const uint16_t SETTINGS_CYAN_FG      = 0x4EFF;
+static const uint16_t SETTINGS_GREEN_BG     = 0x0264;
+static const uint16_t SETTINGS_GREEN_FG     = 0x3693;
+static const uint16_t SETTINGS_BLUE_BG      = 0x118C;
+static const uint16_t SETTINGS_BLUE_FG      = 0x653E;
+
+enum SettingsIconType {
+  ICON_SUN = 0,
+  ICON_SCREENS = 1,
+  ICON_TOUCH = 2,
+  ICON_UPDATE = 3
+};
+
+static void drawChevronRight(TFT_eSPI& tft, int cx, int cy, uint16_t color) {
+  tft.drawLine(cx - 2, cy - 5, cx + 3, cy, color);
+  tft.drawLine(cx - 2, cy - 4, cx + 2, cy, color);
+  tft.drawLine(cx + 3, cy, cx - 2, cy + 5, color);
+  tft.drawLine(cx + 2, cy, cx - 2, cy + 4, color);
+}
+
+static void drawSettingsIcon(TFT_eSPI& tft, SettingsIconType type, int cx, int cy, uint16_t fg, uint16_t bg) {
+  switch (type) {
+    case ICON_SUN:
+      tft.fillCircle(cx, cy, 4, fg);
+      tft.drawFastVLine(cx, cy - 9, 3, fg);
+      tft.drawFastVLine(cx, cy + 7, 3, fg);
+      tft.drawFastHLine(cx - 9, cy, 3, fg);
+      tft.drawFastHLine(cx + 7, cy, 3, fg);
+      tft.drawLine(cx - 6, cy - 6, cx - 4, cy - 4, fg);
+      tft.drawLine(cx + 4, cy - 4, cx + 6, cy - 6, fg);
+      tft.drawLine(cx - 6, cy + 6, cx - 4, cy + 4, fg);
+      tft.drawLine(cx + 4, cy + 4, cx + 6, cy + 6, fg);
+      break;
+
+    case ICON_SCREENS:
+      tft.drawRect(cx - 4, cy - 8, 12, 10, fg);
+      tft.fillRect(cx - 8, cy - 4, 13, 11, bg);
+      tft.drawRect(cx - 8, cy - 4, 13, 11, fg);
+      tft.fillRect(cx - 6, cy - 2, 9, 2, fg);
+      break;
+
+    case ICON_TOUCH:
+      tft.drawCircle(cx, cy, 7, fg);
+      tft.fillCircle(cx, cy, 2, fg);
+      tft.drawFastVLine(cx, cy - 10, 5, fg);
+      tft.drawFastVLine(cx, cy + 6, 5, fg);
+      tft.drawFastHLine(cx - 10, cy, 5, fg);
+      tft.drawFastHLine(cx + 6, cy, 5, fg);
+      break;
+
+    case ICON_UPDATE:
+      tft.fillRect(cx - 1, cy - 8, 3, 8, fg);
+      tft.fillTriangle(cx - 5, cy - 1, cx + 5, cy - 1, cx, cy + 4, fg);
+      tft.fillRect(cx - 7, cy + 7, 15, 2, fg);
+      tft.fillRect(cx - 7, cy + 4, 2, 4, fg);
+      tft.fillRect(cx + 6, cy + 4, 2, 4, fg);
+      break;
+  }
+}
+
+static void drawSettingsCard(
+    TFT_eSPI& tft,
+    int y,
+    SettingsIconType icon,
+    uint16_t badgeBg,
+    uint16_t accentFg,
+    const char* title,
+    const char* subtitle,
+    const String& pillText,
+    uint16_t pillBg,
+    uint16_t pillFg,
+    bool pressed = false) {
+
+  const int cardX = 10;
+  const int cardW = 300;
+  const int cardH = 42;
+  const int radius = 7;
+
+  uint16_t bgColor = pressed ? SETTINGS_CARD_PRESSED : SETTINGS_CARD_BG;
+  uint16_t borderColor = pressed ? accentFg : SETTINGS_BORDER;
+
+  tft.fillRoundRect(cardX, y, cardW, cardH, radius, bgColor);
+  tft.drawRoundRect(cardX, y, cardW, cardH, radius, borderColor);
+
+  // Kafelek ikony po lewej
+  int iconX = cardX + 8;
+  int iconY = y + 6;
+  tft.fillRoundRect(iconX, iconY, 30, 30, 6, badgeBg);
+  drawSettingsIcon(tft, icon, iconX + 15, iconY + 15, accentFg, badgeBg);
+
+  // Tytuł
+  int textX = cardX + 48;
+  tft.setTextDatum(ML_DATUM);
+#ifdef LOAD_FONT2
+  tft.setTextFont(2);
+  tft.setTextSize(1);
+#else
+  tft.setTextFont(1);
+  tft.setTextSize(1);
+#endif
+  tft.setTextColor(WHITE, bgColor);
+  tft.drawString(title, textX, y + 14);
+
+  // Podtytuł
+  tft.setTextFont(1);
+  tft.setTextSize(1);
+  tft.setTextColor(SETTINGS_TEXT_MUTED, bgColor);
+  tft.drawString(subtitle, textX, y + 30);
+
+  // Opcjonalna pigułka statusu (np. AUTO, 78%, 2/6, OFFLINE)
+  if (pillText.length() > 0) {
+    int pillW = max(38, tft.textWidth(pillText) + 12);
+    int pillH = 18;
+    int pillX = cardX + cardW - 22 - pillW;
+    int pillY = y + (cardH - pillH) / 2;
+
+    tft.fillRoundRect(pillX, pillY, pillW, pillH, 5, pillBg);
+    tft.drawRoundRect(pillX, pillY, pillW, pillH, 5, pillFg);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(pillFg, pillBg);
+    tft.drawString(pillText, pillX + pillW / 2, pillY + pillH / 2);
+  }
+
+  // Strzałka nawigacji po prawej
+  drawChevronRight(tft, cardX + cardW - 12, y + cardH / 2, pressed ? WHITE : SETTINGS_TEXT_MUTED);
+  tft.setTextDatum(TL_DATUM);
+}
+
+static void drawSettingsBackButton(TFT_eSPI& tft, bool pressed = false) {
+  const int btnX = 238;
+  const int btnY = 6;
+  const int btnW = 72;
+  const int btnH = 24;
+
+  uint16_t bg = pressed ? SETTINGS_CARD_PRESSED : SETTINGS_BACK_BG;
+  uint16_t border = pressed ? SETTINGS_CYAN_FG : SETTINGS_BACK_BORDER;
+
+  tft.fillRoundRect(btnX, btnY, btnW, btnH, 6, bg);
+  tft.drawRoundRect(btnX, btnY, btnW, btnH, 6, border);
+
+  // Mała strzałka "<"
+  int ay = btnY + btnH / 2;
+  tft.drawLine(btnX + 10, ay, btnX + 15, ay - 4, WHITE);
+  tft.drawLine(btnX + 10, ay, btnX + 15, ay + 4, WHITE);
+  tft.drawLine(btnX + 11, ay, btnX + 15, ay - 3, WHITE);
+  tft.drawLine(btnX + 11, ay, btnX + 15, ay + 3, WHITE);
+
+  tft.setTextFont(1);
+  tft.setTextSize(1);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(WHITE, bg);
+  tft.drawString("Wroc", btnX + 43, ay);
+  tft.setTextDatum(TL_DATUM);
+}
+
+static void drawSettingsCardByIndex(TFT_eSPI& tft, int idx, bool pressed) {
+  const int y = 46 + idx * 48; // 42 px karta + 6 px odstęp
+
+  switch (idx) {
+    case 0: {
+      bool manual = sysManager.isManualBrightnessEnabled();
+      String pill = manual
+          ? (String(map(sysManager.getManualBrightnessValue(), 15, 255, 5, 100)) + "%")
+          : "AUTO";
+      const char* sub = manual ? "Stala jasnosc reczna" : "Tryb automatyczny";
+      uint16_t pBg = manual ? SETTINGS_AMBER_BG : SETTINGS_GREEN_BG;
+      uint16_t pFg = manual ? SETTINGS_AMBER_FG : SETTINGS_GREEN_FG;
+      drawSettingsCard(tft, y, ICON_SUN, SETTINGS_AMBER_BG, SETTINGS_AMBER_FG,
+                       "Jasnosc ekranu", sub, pill, pBg, pFg, pressed);
+      break;
+    }
+
+    case 1: {
+      String scrPill = String(getScreenManager().getEnabledScreensCount()) + "/" + String(TOTAL_SCREEN_COUNT);
+      drawSettingsCard(tft, y, ICON_SCREENS, SETTINGS_CYAN_BG, SETTINGS_CYAN_FG,
+                       "Wybor ekranow", "Ekrany w rotacji", scrPill,
+                       SETTINGS_CYAN_BG, SETTINGS_CYAN_FG, pressed);
+      break;
+    }
+
+    case 2:
+      drawSettingsCard(tft, y, ICON_TOUCH, SETTINGS_GREEN_BG, SETTINGS_GREEN_FG,
+                       "Kalibracja dotyku", "Dopasowanie panelu", "",
+                       0, 0, pressed);
+      break;
+
+    case 3: {
+      const char* sub = isOfflineMode ? "Wylacz tryb offline" : "Sprawdz wersje (OTA)";
+      String pill = isOfflineMode ? "OFFLINE" : "";
+      drawSettingsCard(tft, y, ICON_UPDATE, SETTINGS_BLUE_BG, SETTINGS_BLUE_FG,
+                       "Aktualizacja systemu", sub, pill,
+                       SETTINGS_AMBER_BG, SETTINGS_AMBER_FG, pressed);
+      break;
+    }
+  }
+}
 
 void wifiTouchUI_drawSettingsMenuScreen(TFT_eSPI& tft) {
   tft.fillScreen(BLACK);
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(CYAN);
-  tft.setTextSize(2);
-  tft.setCursor(10, 8);
-  tft.println("USTAWIENIA");
 
-  // Przycisk POWROT w prawym górnym rogu
-  tft.fillRect(230, 4, 82, 28, RED);
-  tft.drawRect(230, 4, 82, 28, WHITE);
-  tft.setTextColor(WHITE);
-  tft.setTextSize(1);
-  tft.setTextDatum(MC_DATUM);
-  tft.drawString("POWROT", 230 + 41, 4 + 14);
+  // Pasek nagłówka (y: 0..35)
+  tft.fillRect(0, 0, 320, 36, SETTINGS_HEADER_BG);
+  tft.drawFastHLine(0, 36, 320, SETTINGS_BORDER);
 
-  const int itemX = 12;
-  const int itemW = 296;
-  const int itemH = 42;
-  const int gap = 6;
-  int y = 42;
+  drawGearIcon(tft, 22, 18, SETTINGS_CYAN_FG, SETTINGS_HEADER_BG);
 
-  // 1. JASNOŚĆ EKRANU
-  tft.fillRect(itemX, y, itemW, itemH, DARK_BLUE);
-  tft.drawRect(itemX, y, itemW, itemH, CYAN);
   tft.setTextDatum(ML_DATUM);
-  tft.setTextSize(2);
-  tft.setTextColor(WHITE);
-  tft.drawString("Jasnosc ekranu", itemX + 10, y + itemH / 2);
-
-  tft.setTextDatum(MR_DATUM);
+#ifdef LOAD_FONT2
+  tft.setTextFont(2);
   tft.setTextSize(1);
-  if (sysManager.isManualBrightnessEnabled()) {
-    int pct = map(sysManager.getManualBrightnessValue(), 15, 255, 5, 100);
-    tft.setTextColor(YELLOW);
-    tft.drawString(String(pct) + "%", itemX + itemW - 10, y + itemH / 2);
-  } else {
-    tft.setTextColor(GREEN);
-    tft.drawString("AUTO", itemX + itemW - 10, y + itemH / 2);
+#else
+  tft.setTextFont(1);
+  tft.setTextSize(2);
+#endif
+  tft.setTextColor(WHITE, SETTINGS_HEADER_BG);
+  tft.drawString("USTAWIENIA", 40, 18);
+
+  drawSettingsBackButton(tft, false);
+
+  // 4 karty ustawień
+  for (int i = 0; i < 4; i++) {
+    drawSettingsCardByIndex(tft, i, false);
   }
-  y += itemH + gap;
 
-  // 2. AKTYWNE EKRANY
-  tft.fillRect(itemX, y, itemW, itemH, DARKGRAY);
-  tft.drawRect(itemX, y, itemW, itemH, WHITE);
-  tft.setTextDatum(ML_DATUM);
-  tft.setTextSize(2);
-  tft.setTextColor(WHITE);
-  tft.drawString("Wybor ekranow", itemX + 10, y + itemH / 2);
-
-  tft.setTextDatum(MR_DATUM);
-  tft.setTextSize(1);
-  tft.setTextColor(GREEN);
-  String scrCountLabel = String(getScreenManager().getEnabledScreensCount()) + "/" + String(TOTAL_SCREEN_COUNT);
-  tft.drawString(scrCountLabel, itemX + itemW - 10, y + itemH / 2);
-  y += itemH + gap;
-
-  // 3. KALIBRACJA DOTYKU
-  tft.fillRect(itemX, y, itemW, itemH, DARK_GREEN);
-  tft.drawRect(itemX, y, itemW, itemH, WHITE);
-  tft.setTextDatum(ML_DATUM);
-  tft.setTextSize(2);
-  tft.setTextColor(WHITE);
-  tft.drawString("Kalibracja dotyku", itemX + 10, y + itemH / 2);
-  y += itemH + gap;
-
-  // 4. AKTUALIZACJA SYSTEMU (OTA)
-  tft.fillRect(itemX, y, itemW, itemH, BLUE);
-  tft.drawRect(itemX, y, itemW, itemH, WHITE);
-  tft.setTextDatum(ML_DATUM);
-  tft.setTextSize(2);
-  tft.setTextColor(WHITE);
-  tft.drawString("Aktualizuj system", itemX + 10, y + itemH / 2);
-
+  tft.setTextFont(1);
   tft.setTextDatum(TL_DATUM);
 }
 
 void wifiTouchUI_handleSettingsMenuTouch(int16_t x, int16_t y, TFT_eSPI& tft) {
-  // POWROT (prawy górny róg)
-  if (y >= 0 && y <= 36 && x >= 225 && x <= 318) {
+  // Przycisk "< Wroc" (prawy górny róg)
+  if (y >= 0 && y <= 38 && x >= 228 && x <= 319) {
+    drawSettingsBackButton(tft, true);
+    delay(100);
     currentState = STATE_CONFIG_MODE;
     drawConfigModeScreen();
     return;
   }
 
-  if (x < 12 || x > 308) return;
+  if (x < 10 || x > 310) return;
 
-  // 1. Jasność ekranu (y: 42..84)
-  if (y >= 42 && y <= 84) {
-    tft.fillRect(12, 42, 296, 42, YELLOW);
-    delay(120);
+  // 0. Jasność ekranu (y: 46..88)
+  if (y >= 46 && y <= 88) {
+    drawSettingsCardByIndex(tft, 0, true);
+    delay(100);
     enterBrightnessSettingsMode(tft);
     return;
   }
 
-  // 2. Wybór ekranów (y: 90..132)
-  if (y >= 90 && y <= 132) {
-    tft.fillRect(12, 90, 296, 42, YELLOW);
-    delay(120);
+  // 1. Wybór ekranów (y: 94..136)
+  if (y >= 94 && y <= 136) {
+    drawSettingsCardByIndex(tft, 1, true);
+    delay(100);
     enterScreenSelectionMode(tft);
     return;
   }
 
-  // 3. Kalibracja dotyku (y: 138..180)
-  if (y >= 138 && y <= 180) {
-    tft.fillRect(12, 138, 296, 42, YELLOW);
-    delay(150);
+ // 2. Kalibracja dotyku (y: 142..184)
+  if (y >= 142 && y <= 184) {
+    drawSettingsCardByIndex(tft, 2, true);
+    delay(120);
+
+    Serial.println("🎯 Uruchamiam reczna kalibracje dotyku...");
+    // Odpinamy loopTask od WDT na czas blokujacego oczekiwania na dotyk w rogach
+    bool wdtWasActive = (esp_task_wdt_delete(NULL) == ESP_OK);
+
     runTouchCalibrationFromMenu(tft);
+
+    if (wdtWasActive) {
+      esp_task_wdt_add(NULL);
+      esp_task_wdt_reset();
+    }
+    Serial.println("✅ Kalibracja dotyku zakonczona.");
+
     wifiTouchUI_drawSettingsMenuScreen(tft);
     return;
   }
 
-  // 4. Aktualizacja systemu OTA (y: 186..228)
-  if (y >= 186 && y <= 228) {
-    tft.fillRect(12, 186, 296, 42, YELLOW);
-    delay(150);
+  // 3. Aktualizacja systemu OTA (y: 190..232)
+  if (y >= 190 && y <= 232) {
+    drawSettingsCardByIndex(tft, 3, true);
+    delay(120);
 
     tft.fillScreen(BLACK);
+    tft.setTextFont(1);
     tft.setTextColor(WHITE);
     tft.setTextSize(2);
     tft.setTextDatum(MC_DATUM);
@@ -1713,13 +1908,17 @@ void wifiTouchUI_updateConfigModeCountdown(TFT_eSPI& tft, int remainingSeconds) 
 }
 
 void wifiTouchUI_drawLongPressProgress(TFT_eSPI& tft, int progressPercent) {
+  int fillW = (constrain(progressPercent, 0, 100) * 296) / 100;
   tft.fillRect(10, 10, 300, 20, BLACK);
   tft.drawRect(10, 10, 300, 20, WHITE);
-  if (progressPercent > 0) tft.fillRect(12, 12, (progressPercent * 296) / 100, 16, YELLOW);
-  tft.setTextColor(WHITE);
+  if (fillW > 0) {
+    tft.fillRect(12, 12, fillW, 16, YELLOW);
+  }
+  tft.setTextColor(WHITE, BLACK);
   tft.setTextSize(1);
+  tft.setTextDatum(TC_DATUM);
+  tft.drawString(" Trzymaj... ", 160, 35);
   tft.setTextDatum(TL_DATUM);
-  tft.drawString("Trzymaj...", 130, 35);
 }
 
 // ===== Touch handlers =====

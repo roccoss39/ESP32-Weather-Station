@@ -336,9 +336,17 @@ void connectToWiFi() {
 extern void forceScreenRefresh(TFT_eSPI& tft);
 
 void handleLongPress(TFT_eSPI& tft) {
+  static unsigned long lastTouchSeenMs = 0;
+  static uint16_t touchStartX = 0;
+  static uint16_t touchStartY = 0;
+  static bool progressBarVisible = false;
+  static int lastFillW = -1;
+
   if (currentState != STATE_CONNECTED) {
-      touchActive = false; 
-      return; 
+    touchActive = false;
+    progressBarVisible = false;
+    lastFillW = -1;
+    return;
   }
 
   uint16_t x, y;
@@ -349,28 +357,24 @@ void handleLongPress(TFT_eSPI& tft) {
   static unsigned long lastLostLogMs = 0;
 #endif
 
-  static unsigned long lastTouchSeenMs = 0;
   const unsigned long TOUCH_GLITCH_TOLERANCE_MS = 120;
   const unsigned long TAP_REFRESH_MAX_MS = 700;
-  
-  // ZMIANA: Dodano statyczne zmienne startowe touch do precyzyjnego pozycjonowania kliknięcia
-  static uint16_t touchStartX = 0;
-  static uint16_t touchStartY = 0;
 
   if (currentTouch) {
     lastTouchSeenMs = millis();
     extern ScreenManager& getScreenManager();
     getScreenManager().resetScreenTimer();
   }
-  
+
   if (currentTouch && !touchActive) {
-    // Zapamiętaj współrzędne początku kliknięcia
     touchStartX = x;
     touchStartY = y;
 
     touchStartTime = millis();
     touchActive = true;
     longPressDetected = false;
+    progressBarVisible = false;
+    lastFillW = -1;
 #if DEBUG_LONG_PRESS
     Serial.printf("[LP] START x=%u y=%u state=%d\n", x, y, currentState);
     lastProgressLogMs = 0;
@@ -390,87 +394,96 @@ void handleLongPress(TFT_eSPI& tft) {
       Serial.printf("[LP] LOST/END elapsed=%lu ms (<%u) state=%d\n", elapsed, (unsigned)WIFI_LONG_PRESS_TIME, currentState);
     }
 #endif
-    
-    if (elapsed >= 200 && elapsed < WIFI_LONG_PRESS_TIME) {
-      if (elapsed <= TAP_REFRESH_MAX_MS) {
-        
+
+    if (!longPressDetected) {
+      if (elapsed >= 200 && elapsed <= TAP_REFRESH_MAX_MS) {
         // ==============================================================
-        // ZMIANA: PRZYCHWYCENIE KLIKNIĘCIA W PRZYCISK CIŚNIENIA NA EKRANIE CIŚNIENIA
+        // PRZYCHWYCENIE KLIKNIĘCIA W PRZYCISK CIŚNIENIA NA EKRANIE CIŚNIENIA
         // ==============================================================
         extern ScreenManager& getScreenManager();
         if (getScreenManager().getCurrentScreen() == SCREEN_PRESSURE) {
-            // Przycisk znajduje się na X: 15 do 185, Y: 202 do 232 (dodano tolerancję 5px)
-            if (touchStartX >= 10 && touchStartX <= 190 && touchStartY >= 195 && touchStartY <= 235) {
-                Serial.println("🎯 [PIR] Kliknięto przycisk zmiany wysokości ciśnienia!");
-                
-                // 1. Zmiana stanu
-                showPressureAtSeaLevel = !showPressureAtSeaLevel;
-                
-                // 2. === NOWOŚĆ: TRWAŁY ZAPIS DO PAMIĘCI FLASH ===
-                Preferences prefs;
-                prefs.begin("settings", false); // false = tryb zapisu
-                prefs.putBool("msl_mode", showPressureAtSeaLevel);
-                prefs.end();
-                Serial.println("💾 Zapisano trwale tryb ciśnienia: " + String(showPressureAtSeaLevel ? "MSL" : "GRUNT"));
-                // ================================================
-                
-                // 3. Od razu zaktualizuj odczyt bieżący stacji
-                if (isOpenMeteoDataValid()) {
-                    const float* onlineData = getOpenMeteoPressureHistory();
-                    weather.pressure = onlineData[11];
-                }
-                
-                forceScreenRefresh(tft); // Przerysuj ekran w nowym trybie
-                touchActive = false;
-                longPressDetected = false;
-                return; // PRZERYWAMY pętlę, aby zapobiec przełączeniu ekranu TFT na kolejny!
+          if (touchStartX >= 10 && touchStartX <= 190 && touchStartY >= 195 && touchStartY <= 235) {
+            Serial.println("🎯 [PIR] Kliknięto przycisk zmiany wysokości ciśnienia!");
+
+            showPressureAtSeaLevel = !showPressureAtSeaLevel;
+
+            Preferences prefs;
+            prefs.begin("settings", false);
+            prefs.putBool("msl_mode", showPressureAtSeaLevel);
+            prefs.end();
+            Serial.println("💾 Zapisano trwale tryb ciśnienia: " + String(showPressureAtSeaLevel ? "MSL" : "GRUNT"));
+
+            if (isOpenMeteoDataValid()) {
+              const float* onlineData = getOpenMeteoPressureHistory();
+              weather.pressure = onlineData[11];
             }
+
+            forceScreenRefresh(tft);
+            touchActive = false;
+            longPressDetected = false;
+            progressBarVisible = false;
+            lastFillW = -1;
+            return;
+          }
         }
         // ==============================================================
 
         Serial.println("Touch released on Main Screen - Refreshing...");
         forceScreenRefresh(tft);
       }
+      else if (progressBarVisible) {
+        // Przerwane długie przytrzymanie (> 700 ms, ale < WIFI_LONG_PRESS_TIME) -> usuń pasek
+        Serial.println("Long press aborted - clearing progress bar");
+        forceScreenRefresh(tft);
+      }
     }
-    
+
     touchActive = false;
     longPressDetected = false;
+    progressBarVisible = false;
+    lastFillW = -1;
   }
   else if (currentTouch && touchActive && !longPressDetected) {
-    
-    if (millis() - touchStartTime >= WIFI_LONG_PRESS_TIME) { 
+    unsigned long elapsed = millis() - touchStartTime;
+
+    if (elapsed >= WIFI_LONG_PRESS_TIME) {
       longPressDetected = true;
+      progressBarVisible = false;
+      lastFillW = -1;
 #if DEBUG_LONG_PRESS
-      Serial.printf("[LP] TRIGGER elapsed=%lu ms state=%d\n", millis() - touchStartTime, currentState);
+      Serial.printf("[LP] TRIGGER elapsed=%lu ms state=%d\n", elapsed, currentState);
 #endif
       Serial.println("LONG PRESS - Config Mode!");
     }
-    else {
-      unsigned long elapsed = millis() - touchStartTime;
-      
-      if (elapsed >= 200 && elapsed < WIFI_LONG_PRESS_TIME) {
-        int progress = map(elapsed, 200, WIFI_LONG_PRESS_TIME, 0, 100);
-        if (progress < 0) progress = 0;
-        if (progress > 100) progress = 100;
+    else if (elapsed >= 200) {
+      int fillW = constrain((int)map(elapsed, 200, WIFI_LONG_PRESS_TIME, 0, 296), 0, 296);
 
 #if DEBUG_LONG_PRESS
-        if ((millis() - lastProgressLogMs) > 250) {
-          lastProgressLogMs = millis();
-          Serial.printf("[LP] progress=%d%% elapsed=%lu ms state=%d touch=%d\n", progress, elapsed, currentState, (int)currentTouch);
-        }
+      int progress = map(fillW, 0, 296, 0, 100);
+      if ((millis() - lastProgressLogMs) > 250) {
+        lastProgressLogMs = millis();
+        Serial.printf("[LP] progress=%d%% elapsed=%lu ms state=%d touch=%d\n", progress, elapsed, currentState, (int)currentTouch);
+      }
 #endif
-        
+
+      // 1. Ramkę, czarne tło i napis rysujemy TYLKO RAZ przy starcie paska
+      if (!progressBarVisible) {
         tft.fillRect(10, 10, 300, 20, BLACK);
         tft.drawRect(10, 10, 300, 20, WHITE);
-        
-        if (progress > 0) {
-            tft.fillRect(12, 12, (progress * 296) / 100, 16, YELLOW);
-        }
-        
-        tft.setTextColor(WHITE);
+        tft.setTextColor(WHITE, BLACK);
         tft.setTextSize(1);
+        tft.setTextDatum(TC_DATUM);
+        tft.drawString(" Trzymaj... ", 160, 35);
         tft.setTextDatum(TL_DATUM);
-        tft.drawString("Trzymaj...", 130, 35);
+
+        progressBarVisible = true;
+        lastFillW = 0;
+      }
+
+      // 2. Dorysowujemy wyłącznie NOWY przyrost żółtego paska (zero czarnego migania)
+      if (fillW > lastFillW) {
+        tft.fillRect(12 + lastFillW, 12, fillW - lastFillW, 16, YELLOW);
+        lastFillW = fillW;
       }
     }
   }
